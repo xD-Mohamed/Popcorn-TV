@@ -1,0 +1,27 @@
+/* These overrides activate only after the native-SVG refraction field has
+   finished baking. Unsupported and low-power TVs use the ordinary surfaces. */
+.cinema-tv #heroInfo[data-lg-refract],
+.cinema-tv #player #pMainToggle[data-lg-refract],
+.cinema-tv #player .pbottom[data-lg-refract] {
+  /* Frost the sampled artwork first; the actual lens can then bend and
+     separate those pixels at the rim without blurring the control text. */
+  -webkit-backdrop-filter: blur(var(--tv-glass-frost, 7px)) var(--lg-refraction);
+  backdrop-filter: blur(var(--tv-glass-frost, 7px)) var(--lg-refraction);
+}
+
+
+/* Use the upstream baked highlight on the lens and the hero control. This is an
+   optical overlay, so remote focus and pointer events pass through it. */
+.cinema-tv #heroInfo[data-lg-refract] { position: relative; }
+.cinema-tv #heroInfo[data-lg-refract]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--lg-rim) center / 100% 100% no-repeat;
+  opacity: .52;
+  pointer-events: none;
+}

@@ -114,7 +114,7 @@
   function paintStatus() {
     var s = $('spStatus'); if (!s) return;
     var txt = S.loading ? (S.list.length ? 'Updating…' : '') : (S.at ? 'Updated ' + ago(S.at) : '');
-    if (S.error && S.list.length && !S.loading) txt = '⚠ ' + S.error.message + (S.at ? ' (list from ' + ago(S.at) + ')' : '');
+    if (S.error && S.list.length && !S.loading) txt = S.error.message + (S.at ? ' (list from ' + ago(S.at) + ')' : '');
     s.textContent = txt; s.className = 'sp-stat' + (S.error && S.list.length ? ' warn' : '');
   }
   function paint() {
@@ -125,7 +125,7 @@
     var liveN = S.liveList.length;
     head.appendChild(mk('div', 'sp-title', '<h2>Live Sports</h2><p>' + (liveN ? '<b class="sp-dot"></b>' + liveN + ' live now' : 'Nothing live right now') + ' · source: ' + esc(P().name) + '</p>'));
     var right = mk('div', 'sp-right', ''); right.appendChild(mk('span', 'sp-stat', '', null)); right.lastChild.id = 'spStatus';
-    right.appendChild(mk('button', 'btn sm focusable', '↻ Refresh', { a: 'refresh' })); head.appendChild(right);
+    right.appendChild(mk('button', 'btn sm focusable', EA.ic('refresh') + ' Refresh', { a: 'refresh' })); head.appendChild(right);
     var sb = $('spSrc'); sb.innerHTML = '<span class="sp-srclabel">Source</span>';
     SP.ORDER.forEach(function (id) { sb.appendChild(chip(esc(prov[id].name), { a: 'src', v: id }, prefs.src() === id, 'sp-srcchip')); });
     sb.appendChild(mk('span', 'sp-note', esc(P().note), null));
@@ -137,11 +137,11 @@
     var lgs = M.leaguesOf(sportFiltered()), lcur = M.effectiveLeague(prefs.league(), lgs), shown = 0, lmore = false;
     lb.appendChild(chip('All leagues', { a: 'lg', v: 'all' }, lcur === 'all'));
     lgs.forEach(function (l) { if (shown < 9 || l.name === lcur) { lb.appendChild(chip(esc(l.name) + ' <i>' + l.n + '</i>', { a: 'lg', v: l.name }, lcur === l.name)); shown++; } else lmore = true; });
-    if (lmore) lb.appendChild(chip('More leagues ▾', { a: 'lgmore' }, false));
+    if (lmore) lb.appendChild(chip('More leagues ' + EA.ic('down'), { a: 'lgmore' }, false));
     var db = $('spDays'); db.innerHTML = '';
     db.appendChild(chip('<b class="sp-dot"></b>Live Now', { a: 'live' }, liveOnly, 'sp-livechip'));
     days().forEach(function (d, i) { db.appendChild(chip(esc(d.label) + ' <i>' + esc(d.sub) + '</i>', { a: 'day', v: i }, !liveOnly && S.dayIdx === i)); });
-    db.appendChild(chip((prefs.withChannels() ? '✓ ' : '') + 'Only with channels', { a: 'ch' }, prefs.withChannels(), 'sp-chonly'));
+    db.appendChild(chip((prefs.withChannels() ? EA.ic('check') + ' ' : '') + 'Only with channels', { a: 'ch' }, prefs.withChannels(), 'sp-chonly'));
     paintStatus();
     var dg = $('spDiag'); dg.innerHTML = ''; dg.appendChild(mk('button', 'sp-chip focusable', 'Having trouble? Check this TV', { a: 'diag' }));
     var body = $('spBody'); body.innerHTML = '';
@@ -187,7 +187,7 @@
   }
   function build() {
     if (S.built) return; S.built = true;
-    var v = $('viewSports'); v.innerHTML = '<div id="spHead"></div><div id="spSrc" class="sp-bar"></div><div id="spSports" class="sp-bar"></div><div id="spLeagues" class="sp-bar"></div><div id="spDays" class="sp-bar sp-days"></div><div id="spBody"></div><div id="spDiag"></div><div id="spHint">OK open · Red ↻ refresh · Green Live Now · Yellow next source · Blue channels filter · Back to home</div>';
+    var v = $('viewSports'); v.innerHTML = '<div id="spHead"></div><div id="spSrc" class="sp-bar"></div><div id="spSports" class="sp-bar"></div><div id="spLeagues" class="sp-bar"></div><div id="spDays" class="sp-bar sp-days"></div><div id="spBody"></div><div id="spDiag"></div><div id="spHint">OK open · Red refreshes · Green Live Now · Yellow next source · Blue channels filter · Back to home</div>';
     tick = setInterval(onTick, 60000);
   }
   function show(focusContent) {
@@ -200,9 +200,15 @@
 
   // ---------------------------------------------------------------- the match sheet (choose how to watch)
   function sheetEl() { return $('spSheet'); }
+  // Some feeds identify their country with two regional indicator symbols. Keep the country code readable on every TV.
+  function countryLabel(value) {
+    return String(value || '').replace(/\ud83c([\udde6-\uddff])\ud83c([\udde6-\uddff])/g, function (_, a, b) {
+      return String.fromCharCode(65 + a.charCodeAt(0) - 0xdde6, 65 + b.charCodeAt(0) - 0xdde6);
+    });
+  }
   function feedRow(f, i, ev) {
-    var tags = [f.country, f.quality, f.lang && f.lang !== 'Other' ? f.lang : ''].filter(Boolean).join(' · ');
-    var r = mk('button', 'sp-row focusable' + (f.penalized ? ' off' : ''), '<span class="sp-rn">' + esc(f.name) + '</span><span class="sp-rt">' + esc(tags) + '</span><span class="sp-rw">' + (f.penalized ? 'may be offline' : f.playing ? '▶ ' + (f.watching ? num(f.watching) + ' watching' : 'on air') : f.watching ? num(f.watching) + ' watching' : '') + '</span>', { a: 'feed', v: i });
+    var tags = [countryLabel(f.country), f.quality, f.lang && f.lang !== 'Other' ? f.lang : ''].filter(Boolean).join(' · ');
+    var r = mk('button', 'sp-row focusable' + (f.penalized ? ' off' : ''), '<span class="sp-rn">' + esc(f.name) + '</span><span class="sp-rt">' + esc(tags) + '</span><span class="sp-rw">' + (f.penalized ? 'may be offline' : f.playing ? EA.ic('play') + ' ' + (f.watching ? num(f.watching) + ' watching' : 'on air') : f.watching ? num(f.watching) + ' watching' : '') + '</span>', { a: 'feed', v: i });
     return r;
   }
   function openSheet(ev) {
@@ -265,7 +271,7 @@
     box.appendChild(mk('h4', '', ev.src ? 'Watch · ' + esc(provOf(ev).name) : 'Watch in the Matchora player'));
     if (ev.src === 'ss' && onFile(root.location.protocol)) box.appendChild(mk('p', 'sp-sh-note', 'This player starts only after a click on its play button: with the Android app use the pointer (OK); with a normal Samsung remote use another source (StreamCenter or EmbedSportex).'));
     if (S.feeds.length) {
-      if (ev.embed) box.appendChild(mk('button', 'sp-row focusable best', '<span class="sp-rn">Matchora player · all channels</span><span class="sp-rt">Pick the channel inside the player</span><span class="sp-rw">▶ Play</span>', { a: 'match' }));
+      if (ev.embed) box.appendChild(mk('button', 'sp-row focusable best', '<span class="sp-rn">Matchora player · all channels</span><span class="sp-rt">Pick the channel inside the player</span><span class="sp-rw">' + EA.ic('play') + ' Play</span>', { a: 'match' }));
       S.feeds.slice(0, 14).forEach(function (f, i) { box.appendChild(feedRow(f, i, ev)); });
       if (S.feeds.length > 14) box.appendChild(mk('p', 'sp-sh-note', (S.feeds.length - 14) + ' more channels are listed inside the Matchora player.'));
     } else if (S.loadingStreams) box.appendChild(mk('p', 'sp-sh-note', 'Looking for streams…'));
@@ -277,10 +283,10 @@
     else if (!ad.n) box.appendChild(mk('p', 'sp-sh-note', 'Add a Stremio or Nuvio add-on that offers live TV (Settings → Extra sources → Add-ons) to look for this match in your own channels.'));
     else if (!S.feeds.length && !M.channelTerms(ev, 1).length) box.appendChild(mk('p', 'sp-sh-note', 'No channel names are known for this match yet, so there is nothing to look for.'));
     else {
-      box.appendChild(mk('button', 'sp-row focusable', '<span class="sp-rn">' + (S.busy ? 'Searching your add-ons…' : S.cands ? 'Search again' : 'Search your ' + ad.n + ' add-on' + (ad.n === 1 ? '' : 's')) + '</span><span class="sp-rt">Looks for the same channels as above</span><span class="sp-rw">⌕</span>', { a: 'find' }));
+      box.appendChild(mk('button', 'sp-row focusable', '<span class="sp-rn">' + (S.busy ? 'Searching your add-ons…' : S.cands ? 'Search again' : 'Search your ' + ad.n + ' add-on' + (ad.n === 1 ? '' : 's')) + '</span><span class="sp-rt">Looks for the same channels as above</span><span class="sp-rw">' + EA.ic('search') + '</span>', { a: 'find' }));
       if (S.cands) {
         if (!S.cands.matches.length) box.appendChild(mk('p', 'sp-sh-note', S.cands.tvAddons ? 'None of your add-ons has these channels.' : 'None of your add-ons offers live TV channels.'));
-        S.cands.matches.forEach(function (c, i) { box.appendChild(mk('button', 'sp-row focusable', '<span class="sp-rn">' + esc(c.channel) + '</span><span class="sp-rt">' + esc([c.addon, c.res ? c.res + 'p' : '', c.hls ? 'HLS' : ''].filter(Boolean).join(' · ')) + '</span><span class="sp-rw">' + (c.verified ? '✓ checked' : c.checked ? 'unchecked' : '') + '</span>', { a: 'cand', v: i })); });
+        S.cands.matches.forEach(function (c, i) { box.appendChild(mk('button', 'sp-row focusable', '<span class="sp-rn">' + esc(c.channel) + '</span><span class="sp-rt">' + esc([c.addon, c.res ? c.res + 'p' : '', c.hls ? 'HLS' : ''].filter(Boolean).join(' · ')) + '</span><span class="sp-rw">' + (c.verified ? EA.ic('check') + ' checked' : c.checked ? 'unchecked' : '') + '</span>', { a: 'cand', v: i })); });
       }
     }
     box.appendChild(mk('button', 'sp-row focusable close', '<span class="sp-rn">◄ Back to matches</span>', { a: 'close' }));
@@ -364,7 +370,7 @@
   function paintBar() {
     var ev = S.ev, f = S.fi === -1 ? null : S.feeds[S.fi]; if (!ev) return;
     $('spTitle').textContent = (ev.away ? ev.home + ' v ' + ev.away : ev.home);
-    $('spChan').textContent = S.fi === -1 ? 'All channels' : f ? f.name + (f.country ? ' ' + f.country : '') + (f.quality ? ' · ' + f.quality : '') + '  (' + (S.fi + 1) + '/' + S.feeds.length + ')' : '';
+    $('spChan').textContent = S.fi === -1 ? 'All channels' : f ? f.name + (f.country ? ' ' + countryLabel(f.country) : '') + (f.quality ? ' · ' + f.quality : '') + '  (' + (S.fi + 1) + '/' + S.feeds.length + ')' : '';
   }
   function showBar() { $('spBar').className = 'sp-bar-on'; clearTimeout(barTimer); barTimer = setTimeout(function () { $('spBar').className = ''; }, 7000); }
   function step(d) {

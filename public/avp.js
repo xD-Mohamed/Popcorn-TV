@@ -37,13 +37,32 @@
     if (!s.started) failed = true;                                                   // never showed a picture: use the HTML5 player from now on
     fire('error'); if (cur === s) endSession();
   }
-  function doPlay(s) {
-    try { av().play(); } catch (e) { fail(s, 'play'); return; }
-    if (s.paused) { s.paused = false; fire('play'); }
+  function applyTransport(s) {
+    if (cur !== s || !s.ready || s.seeking >= 0) return;
+    if (s.wantPlay === s.paused) {
+      try {
+        if (s.wantPlay) av().play(); else av().pause();
+        s.paused = !s.wantPlay; fire(s.paused ? 'pause' : 'play');
+      } catch (e) { s.wantPlay = !s.paused; if (!s.started) fail(s, 'play'); else fire('avcommanderror'); return; }
+    }
+    if (s.seek < 0 || cur !== s) return;
+    // AVPlay accepts no further transport commands until seekTo finishes. Keep the latest destination and play intent.
+    var target = s.seek; s.seek = -1; s.seeking = target;
+    fire('seeking');
+    function complete(ok) {
+      if (cur !== s || s.seeking !== target) return;
+      s.seeking = -1;
+      if (ok) {
+        try { s.t = av().getCurrentTime(); } catch (e) { s.t = target; }
+      } else fire('avseekerror');
+      fire('seeked'); fire('timeupdate'); applyTransport(s);
+    }
+    try { av().seekTo(target, function () { complete(true); }, function () { complete(false); }); }
+    catch (e) { complete(false); }
   }
   function start(url) {
     endSession();
-    var a = av(), s = cur = { url: url, paused: true, ready: false, pend: false, started: false, buf: false, t: 0, dur: 0, seek: -1, info: null };
+    var a = av(), s = cur = { url: url, paused: true, ready: false, wantPlay: false, started: false, buf: false, t: 0, dur: 0, seek: -1, seeking: -1, info: null };
     flag(true);
     try {
       a.open(url); rect();
@@ -60,18 +79,19 @@
         onevent: function () {},
         onsubtitlechange: function () {},
         ondrmevent: function () {},
-        onstreamcompleted: function () { if (cur !== s) return; s.paused = true; fire('ended'); },
+        onstreamcompleted: function () { if (cur !== s) return; s.paused = true; s.wantPlay = false; fire('ended'); },
         onerror: function () { fail(s, 'stream'); }
       });
-      s.wd = setTimeout(function () { if (cur === s && !s.started) fail(s, 'timeout'); }, 15000);   // prepare / first picture took too long
+      s.wd = setTimeout(function () { if (cur === s && !s.started && (!s.ready || s.wantPlay)) fail(s, 'timeout'); }, 15000);
       a.prepareAsync(function () {
-        if (cur !== s) return; s.ready = true;
+        if (cur !== s) return;
         try { s.dur = a.getDuration(); } catch (e1) { s.dur = 0; }
         try { var inf = a.getCurrentStreamInfo(); for (var i = 0; i < inf.length; i++) if (inf[i].type === 'VIDEO') { var x = JSON.parse(inf[i].extra_info); s.info = { w: +x.Width || 0, h: +x.Height || 0 }; } } catch (e2) { /* ignore */ }
+        s.ready = true; s.preparingEvents = true;
         fire('loadedmetadata'); fire('durationchange'); fire('canplay');
-        if (s.seek >= 0) { try { a.seekTo(s.seek, function () {}, function () {}); s.t = s.seek; } catch (e3) { /* ignore */ } s.seek = -1; }
+        s.preparingEvents = false;
         if (rate !== 1) { try { a.setSpeed(rate); } catch (e4) { /* ignore */ } }
-        if (s.pend) doPlay(s);
+        applyTransport(s);
       }, function () { fail(s, 'prepare'); });
     } catch (e) { fail(s, 'open'); }
   }
@@ -81,15 +101,15 @@
     if (v && use()) { start(String(v)); return; }
     endSession(); natSrc.set.call(video, v);
   });
-  def('currentTime', function () { return cur ? (cur.seek >= 0 ? cur.seek : cur.t) / 1000 : natCT.get.call(video); }, function (v) {
+  def('currentTime', function () { return cur ? (cur.seek >= 0 ? cur.seek : cur.seeking >= 0 ? cur.seeking : cur.t) / 1000 : natCT.get.call(video); }, function (v) {
     if (!cur) { natCT.set.call(video, v); return; }
-    var ms = Math.max(0, Math.round(v * 1000)), s = cur;
-    if (!s.ready) { s.seek = ms; return; }
-    fire('seeking'); s.t = ms;
-    try { av().seekTo(ms, function () { if (cur === s) { fire('seeked'); fire('timeupdate'); } }, function () { if (cur === s) fire('seeked'); }); } catch (e) { /* live streams cannot seek */ }
+    var s = cur, ms = Math.max(1, Math.round(v * 1000));
+    if (!isFinite(ms)) return;
+    s.seek = s.dur > 1 ? Math.min(s.dur - 1, ms) : ms;
+    if (!s.preparingEvents) applyTransport(s);
   });
   def('duration', function () { return cur ? (cur.ready ? (cur.dur > 0 ? cur.dur / 1000 : Infinity) : NaN) : natDur.get.call(video); });
-  def('paused', function () { return cur ? cur.paused : natPaused.get.call(video); });
+  def('paused', function () { return cur ? !cur.wantPlay : natPaused.get.call(video); });
   def('readyState', function () { return cur ? (cur.ready && !cur.buf && cur.started ? 4 : cur.ready ? 2 : 1) : natRS.get.call(video); });
   def('buffered', function () { return cur ? { length: 0, start: function () { return 0; }, end: function () { return 0; } } : natBuf.get.call(video); });
   def('videoWidth', function () { return cur ? (cur.info ? cur.info.w : 0) : natVW.get.call(video); });
@@ -102,14 +122,11 @@
   });
   video.play = function () {
     if (!cur) return proto.play.call(video);
-    var s = cur; if (!s.ready) { s.pend = true; return Promise.resolve(); }
-    doPlay(s); return Promise.resolve();
+    cur.wantPlay = true; if (!cur.preparingEvents) applyTransport(cur); return Promise.resolve();
   };
   video.pause = function () {
     if (!cur) return proto.pause.call(video);
-    var s = cur; s.pend = false; if (s.paused) return;
-    if (s.ready) { try { av().pause(); } catch (e) { /* ignore */ } }
-    s.paused = true; fire('pause');
+    cur.wantPlay = false; if (!cur.preparingEvents) applyTransport(cur);
   };
   video.load = function () { endSession(); return proto.load.call(video); };
   video.removeAttribute = function (n) { if (n === 'src') endSession(); return proto.removeAttribute ? Element.prototype.removeAttribute.call(video, n) : undefined; };

@@ -1,3 +1,16 @@
+# Popcorn for Samsung TV
+
+Popcorn is a remote-first Samsung Tizen edition of [AniUltimatium](https://github.com/AdvaithAvinash/AniUltimatium). Search anime, films and series together, browse by genre and discover related titles from your local viewing history. Arabic subtitles, source selection and video quality are automatic where the stream supports them.
+
+**[Download the Samsung TV release](https://github.com/xD-Mohamed/AniUltimatium-Tizen/releases/latest)**. Install the unsigned **Popcorn.wgt** using Apps2Samsung and a signing certificate for your own television. For an existing install, use the same author certificate for an in-place update. The catalogue uses the upstream online backend. The Windows PC can be switched off after installation. The highlighted title and Details pages can show a muted preview for up to 30 seconds when a playable clip is available. The artwork remains visible if a media provider cannot supply one.
+
+**Remote controls**. From the left edge of a browsing row, press Left to open the side menu. Select Search to open the TV keyboard. Press OK to pause or resume, or to skip the opening or recap when the Skip button is selected. Left and Right seek ten seconds. Up moves the highlight. Select the gear to open playback settings and subtitle appearance. Hosted providers with their own controls are identified in the player. The automatic Arabic selector samples subtitle dialogue and tries another candidate when it detects a mislabeled or unreadable file.
+
+**Development**. See [AGENTS.md](AGENTS.md) for the TV entry point, compatibility check and WGT build command. Third-party notices are in [NOTICE.md](NOTICE.md).
+
+<details>
+<summary>Original AniUltimatium documentation</summary>
+
 
 # Aniultimatium — free IPTV player (M3U & Xtream), Movie, TV show  and anime app for Samsung Tizen, Android TV and Fire TV
 
@@ -413,3 +426,5 @@ Both apps also have **Watch on phone** on every title page: a QR code that opens
 
 ## Licence
 Aniultimatium's own code is released under the [MIT licence](LICENSE). Third-party parts keep their own licences: see [NOTICE.md](NOTICE.md).
+
+</details>

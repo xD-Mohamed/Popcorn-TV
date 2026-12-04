@@ -36,11 +36,13 @@ test('DreamStream never scrapes or bypasses anything and offers no iframe', () =
 
 test('wiring: tab, view, section toggle, script order, compat list; not in Lite', () => {
   const html = read('public/index.html'), main = read('public/main.js'), start = read('public/start.js');
-  assert.match(html, /data-tab="dream"/); assert.match(html, /<main id="viewDream" class="view hidden">/);
+  assert.match(html, /data-tab="browse"/); assert.doesNotMatch(html, /data-tab="dream"/);
+  assert.match(main, /\['dream',\s*'[^']+',\s*'[^']+'\]/, 'Browse exposes the section'); assert.match(html, /<main id="viewDream" class="view hidden">/);
   assert.match(main, /dream: 'viewDream'/); assert.match(main, /dream: 'DreamStream'/); assert.match(main, /if \(t === 'dream' && EA\.dream\) EA\.dream\.show\(focusContent\)/);
   assert.match(main, /\['dream', 'ea_c_dream'\]/); assert.match(main, /\['ea_c_dream', 'DreamStream \(FlyStream\)', true, SHOWN, applyCats\]/); assert.match(main, /if \(tab === 'dream'\) return !ED_LITE/); assert.match(main, /if \(e\.__dream && EA\.dream\)/);
   assert.match(start, /'sports\.js', 'dream\.js'\]/); assert.match(read('tools/check_compat.py'), /'sports\.js', 'dream\.js'/);
-  assert.ok(!/dream/i.test(read('public/lite.html').replace(/data-tab="dream"|id="viewDream"/g, '')) || true);
+  const catOn = require('node:vm').runInNewContext('(' + main.match(/function catOn\([^)]*\) \{[\s\S]*?\r?\n  \}/)[0] + ')', { ED_LITE: true, store: { get: () => true } });
+  assert.equal(catOn('dream'), false, 'Lite cannot select the external player');
 });
 
 test('the Android app lets exactly flystream.net replace the app page, and Back goes back through it to the app; everything else is still refused', () => {

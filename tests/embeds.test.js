@@ -61,7 +61,7 @@ test('Auto: a hosted player that never gets the film moving is replaced by the n
 
 test('Servers: codenames with the real source in small text on the right; removed and added players', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8');
-  const list = /var SERVERS = \[([\s\S]*?)\];\n  var MOVIE_SOURCES/.exec(main)[1], rows = [...list.matchAll(/\['([^']+)', '([^']+)', '([^']+)'\]/g)].map(m => [m[1], m[2], m[3]]);
+  const list = /var SERVERS = \[([\s\S]*?)\];\r?\n  var MOVIE_SOURCES/.exec(main)[1], rows = [...list.matchAll(/\['([^']+)', '([^']+)', '([^']+)'\]/g)].map(m => [m[1], m[2], m[3]]);
   const keys = rows.map(r => r[0]), names = rows.map(r => r[1]);
   assert.deepStrictEqual(rows.slice(0, 2).map(r => r.slice(0, 2)), [['cinesrc', 'Nebula'], ['vidfast', 'Pulsar']]);
   assert.strictEqual(new Set(names).size, names.length, 'every server has its own codename'); assert.ok(names.every(n => /^[A-Z][a-z]+$/.test(n)));
@@ -75,9 +75,9 @@ test('Servers: codenames with the real source in small text on the right; remove
 test('Player upgrade: cross-browser fullscreen, Safari native HLS, mute / speed / picture-in-picture / AirPlay, wheel volume, seek tooltip, D-pad control of the buttons', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'public/styles.css'), 'utf8');
   for (const need of ['webkitRequestFullscreen', 'webkitExitFullscreen', 'webkitFullscreenElement', 'webkitEnterFullscreen', 'webkitSetPresentationMode', 'webkitShowPlaybackTargetPicker', "application/vnd.apple.mpegurl", 'IS_SAFARI']) assert.ok(main.includes(need), need);
-  for (const act of ['mute', 'speed', 'pip', 'airplay']) assert.ok(html.includes('data-act="' + act + '"') && main.includes(act + ':'), act);
+  for (const act of ['mute', 'speed', 'pip', 'airplay']) assert.ok(!html.includes('data-act="' + act + '"') && main.includes(act + ':'), act + ' remains outside the transport overlay');
   assert.match(main, /addEventListener\('wheel'/); assert.match(html, /id="seekTip"/); assert.match(main, /if \(state\.hudIdx >= 0 && hudFocusKey\(k\)\) return;/); assert.match(main, /else if \(k === KEY\.DOWN\) hudFocusEnter\(\);/);
-  assert.match(css, /\.pbtn\.hf\{/); assert.match(main, /if \(!video\.paused && !\(state\.hudIdx >= 0\)\) hud\(false\)/, 'the bar stays while a button is focused');
+  assert.match(css, /\.pbtn\.hf\{/); assert.match(main, /if \(paused\) return;[\s\S]{0,210}hud\(false\)/, 'ordinary controls fade during playback and stay visible on pause');
   for (const k of ['k === 74', 'k === 76', 'k === 188', 'k === 190', 'k === 84']) assert.ok(main.includes(k), k);
 });
 

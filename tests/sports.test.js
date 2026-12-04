@@ -62,13 +62,16 @@ test('sport filter persistence: the choice, Live Now and "only with channels" su
 
 test('wiring: tab, view, sheet and player exist; scripts load after main.js; Back, keys and clicks reach the module; Lite has no Sports', () => {
   const html = read('public/index.html'), main = read('public/main.js'), start = read('public/start.js');
-  assert.match(html, /data-tab="sports"/); assert.match(html, /<main id="viewSports" class="view hidden">/);
+  assert.match(html, /data-tab="browse"/); assert.doesNotMatch(html, /data-tab="sports"/);
+  assert.match(main, /\['sports',\s*'[^']+',\s*'[^']+'\]/, 'Browse exposes the section'); assert.match(html, /<main id="viewSports" class="view hidden">/);
   assert.match(html, /<iframe id="spFrame"[^>]*referrerpolicy="origin"[^>]*allowfullscreen/); assert.ok(!/<iframe id="spFrame"[^>]*src=/.test(html), 'no address until the player opens');
   assert.match(start, /'live\.js', 'matchora\.js', 'providers\.js', 'sports\.js', 'dream\.js'\]/);
   assert.match(main, /sports: 'viewSports'/); assert.match(main, /sports: 'sports'/); assert.match(main, /if \(t === 'sports' && EA\.sports\) EA\.sports\.show\(focusContent\)/);
   assert.match(main, /\['sports', 'ea_c_sports'\]/); assert.match(main, /\['ea_c_sports', 'Live Sports', true, SHOWN, applyCats\]/);
   assert.match(main, /if \(tab === 'sports'\) return !ED_LITE/);
-  assert.match(main, /function goBack\(\) \{\n    if \(EA\.sports && EA\.sports\.back\(\)\) return;/, 'hardware Back (Tizen / Android) reaches the sheet and the player first');
+  const back = main.slice(main.indexOf('function goBack()'), main.indexOf('function canExit()'));
+  const sportBack = back.indexOf('if (EA.sports && EA.sports.back()) return;');
+  assert.ok(sportBack >= 0 && sportBack < back.indexOf("if (state.view === 'player') closePlayer()"), 'Sports handles Back before the generic player closes');
   assert.match(main, /if \(EA\.sports && EA\.sports\.key\(e\)\) return;/); assert.match(main, /if \(e\.__sports && EA\.sports\)/);
   assert.match(main, /if \(state\.sportsPlay && state\.anime && state\.anime\.sports && EA\.sports\) \{ EA\.sports\.afterPlayer\(\); return; \}/, 'add-on channel: Back from the normal player returns to the match, and only for a sports title');
   assert.match(main, /directSrc\(a\.direct, a\.directRef\)/);

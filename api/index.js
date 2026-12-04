@@ -357,10 +357,19 @@ async function viaAnimex(anilistId, ep, audio) {
           for (const k of Object.keys(LANG_CODES)) if (l.includes(k)) { lang = LANG_CODES[k]; break; }
           return { lang: lang || 'en', label: t.label || t.lang || 'English', url: t.url, default: !!t.default };
         });
-        const ch = d.chapters || [], iv = n => { const c = ch.find(x => x && new RegExp(n, 'i').test(x.title || '')); return c && c.end > c.start ? { start: +c.start, end: +c.end } : null; };
+        const chapters = Array.isArray(d.chapters) ? d.chapters : [];
+        const interval = name => {
+          const c = chapters.find(x => x && name.test(String(x.title || '').trim()) &&
+            x.start != null && x.end != null && String(x.start).trim() && String(x.end).trim() &&
+            Number.isFinite(+x.start) && Number.isFinite(+x.end) && +x.start >= 0 && +x.end > +x.start);
+          return c ? { start: +c.start, end: +c.end } : null;
+        };
+        const skip = { op: interval(/^(?:intro|opening|op)(?:\s+(?:theme|sequence|credits|\d+))?$/i),
+          ed: interval(/^(?:outro|ending|ed)(?:\s+(?:theme|sequence|credits|\d+))?$/i),
+          recap: interval(/^(?:recap|episode recap|previously on)$/i) };
         const mp4 = /mp4/i.test(src.type || '') || /\.mp4(\?|$)/i.test(src.url);
         return { url: src.url, headers: ref ? { Referer: ref } : {}, subtitles, mp4, quality: mp4 ? (src.quality || '') : 'adaptive', matched: 'animex ' + pv,
-                 skip: (iv('intro') || iv('outro')) ? { op: iv('intro'), ed: iv('outro') } : null, forceProxy: true };
+                 skip: skip.op || skip.ed || skip.recap ? skip : null, forceProxy: true };
       } catch (e) { if (turbo.isAbort(e)) throw e; errs.push(pv + ': ' + clean(e.message, 40)); }
     }
     if (attempt === 0 && Date.now() - root.at > 3000) { turbo.drop('ax:meta:' + anilistId); continue; }   // the cached host list may be stale: look the show up again once

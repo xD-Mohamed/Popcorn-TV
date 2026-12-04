@@ -2,7 +2,7 @@
 //   Schedule tab   a week of airing episodes (yesterday + the next 6 days) in your local time, filter "My list", bell reminders
 //   Airing info    next-episode countdowns on cards, the hero and the detail page (filled in from AniList when the home data lacks them)
 //   Alerts         "New episodes for you": shows you follow (list, history, reminders) that have episodes you have not watched yet
-//   Recommendations "Because you watched ..." on the home page, and "Seasons & related" / "You may also like" on a show's page
+//   Recommendations "Because you watched ..." on the home page, and "More like this" on a title page
 // Everything is read straight from AniList by the device (through the app's rate-limited AniList queue) and cached on the device. No account needed.
 // Plain ES5 (Tizen 4 = Chromium 56). Loaded after main.js; talks to it through window.EA.
 (function () {
@@ -125,28 +125,182 @@
     });
   }
 
-  // ------------------------------------------------------------------ detail page: related + recommendations (+ the show's own next episode)
-  var REL = { PREQUEL: 'Prequel', SEQUEL: 'Sequel', PARENT: 'Parent story', SIDE_STORY: 'Side story', SPIN_OFF: 'Spin-off', ALTERNATIVE: 'Alternative', SUMMARY: 'Summary', COMPILATION: 'Compilation' };
-  function detailMore(a) {
-    var box = $('dMore'); if (!box) return; box.innerHTML = '';
-    if (!a || a.kind !== 'anime') return;
-    var k = 'more:' + a.id, c = cget(k, 12 * 3600000);
-    function draw(d) {
-      if (state.anime !== a || state.view !== 'detail') return;
-      if (d.next && (!a.next || a.next.at !== d.next.at)) { a.next = d.next; if (EA.refreshDetailTags) EA.refreshDetailTags(a); }
-      box.innerHTML = '';
-      if (d.rel && d.rel.length) { var r1 = EA.makeRow('Seasons & related', d.rel.map(function (x) { return x.a; }), 'moreRow', function (a2) { var x = d.rel.filter(function (y) { return y.a.id === a2.id; })[0]; return { rel: x ? x.label : '' }; }); box.appendChild(r1); }
-      if (d.recs && d.recs.length) box.appendChild(EA.makeRow('You may also like', d.recs, 'moreRow'));
-      EA.paintAirBadges();
+  // Title-specific AniList recommendations and catalogue similarity for films and series.
+  // Direct prequels, sequels and alternate editions are not recommendation candidates.
+  var currentSimilar = null, genreLists = [], animeRequests = {};
+  var commonWords = /^(about|after|again|against|along|among|another|around|back|become|becomes|been|before|being|both|could|comes|each|even|ever|family|find|finds|first|from|have|help|herself|himself|into|journey|life|lives|living|more|most|must|only|other|over|people|save|series|story|take|takes|that|their|them|themselves|then|there|these|they|this|those|through|time|under|unexpected|upon|very|what|when|where|which|while|will|with|world|young)$/;
+  function normalized(s) { return String(s || '').toLowerCase().replace(/^science fiction$|^sci[ -]?fi$/, 'sci-fi').trim(); }
+  function unique(values) {
+    var result = [];
+    if (typeof values === 'string') values = [values];
+    (values || []).forEach(function (v) { var k = normalized(v); if (k && result.indexOf(k) < 0) result.push(k); });
+    return result;
+  }
+  function words(s) {
+    return unique(String(s || '').toLowerCase().slice(0, 650).match(/[a-z]{4,}/g) || []).filter(function (w) { return !commonWords.test(w); });
+  }
+  function genresOf(a) { return unique(a.genres); }
+  function distinctive(g) { return !/^(action|adventure|comedy|drama|animation|family)$/.test(g); }
+  // Equivalent subjects often use different words in two synopses. Only
+  // credit a subject if it appears in both actual descriptions.
+  var subjects = [
+    /\b(cartels?|gangsters?|mobsters?|methamphetamine|cocaine|narcotics|kingpins?)\b|drug (trade|empire|dealer|traffick|lord)|organi[sz]ed crime|crime famil|criminal empire|money launder|mafia/i,
+    /simulation|simulated reality|artificial intelligence|\bAI\b|\bhackers?\b|virtual (reality|world)|subconscious|dream.sharing|replicants?|cyberpunk/i,
+    /spacecraft|astronaut|interstellar|outer space|space mission|galactic/i,
+    /serial killer|serial murder|forensic|cold case|homicide detective/i,
+    /heist|bank robb|jewel thie|master thief|con artist|conning/i,
+    /espionage|undercover agent|secret agent|\bspies\b|\bspy\b|intelligence officer/i,
+    /zombie|undead|viral outbreak|pandemic|post.apocalyptic/i,
+    /time travel|time loop|reliv(?:e|ing) the same|alternate timeline/i,
+    /haunted|paranormal|demonic possession|poltergeist|exorcism/i,
+    /political scandal|political campaign|presidential election|parliament|political power/i,
+    /courtroom|defense attorney|prosecutor|law firm|criminal trial/i,
+    /space inva|alien inva|extraterrestrial|alien species|alien civilization/i,
+    /martial arts|kung fu|karate|samurai|swordsmanship/i
+  ];
+  function subjectMatches(text, choices) {
+    return choices.filter(function (pattern) { return pattern.test(text || ''); });
+  }
+  function family(a) { return window.PopcornAnimeSeries && window.PopcornAnimeSeries.key(a) || ''; }
+  function titleKey(a) { return a.year && a.title ? '$' + normalized(a.title) + '|' + a.year : ''; }
+  function ranked(a, entries) {
+    var tags = genresOf(a), cast = unique(a.cast), directors = unique(a.director), plot = words(a.description), themes = subjectMatches(a.description, subjects), stats = {}, candidates = [];
+    if (!tags.length && !directors.length && !cast.length) return [];
+    entries.forEach(function (entry, i) {
+      var item = entry.a; if (!item || item.kind !== a.kind || EA.keyOf(item) === EA.keyOf(a)) return;
+      var genre = unique((item.genres || []).concat(entry.genres || [])), shared = tags.filter(function (g) { return genre.indexOf(g) >= 0; });
+      var actors = unique(item.cast).filter(function (c) { return cast.indexOf(c) >= 0; }).length;
+      var directed = unique(item.director).some(function (d) { return directors.indexOf(d) >= 0; });
+      if (!shared.length && !(directed && actors)) return;
+      var common = words(item.description).filter(function (w) { return plot.indexOf(w) >= 0; });
+      common.forEach(function (w) { stats[w] = (stats[w] || 0) + 1; });
+      candidates.push({ a: item, shared: shared, genre: genre, actors: actors, directed: directed, common: common,
+        themes: subjectMatches(item.description, themes).length, i: i });
+    });
+    var scored = [];
+    candidates.forEach(function (x) {
+      var specific = x.shared.filter(distinctive).length;
+      // A single broad genre cannot bridge different subjects on its own
+      // (for instance a holiday action comedy and a cyberpunk film).
+      if (tags.some(distinctive) && !specific && !x.directed && x.actors < 2 && x.shared.length < 3) return;
+      var plotScore = 0, rare = 0;
+      x.common.forEach(function (w) { if (stats[w] <= Math.max(2, candidates.length / 8)) { rare++; plotScore += 1.5; } });
+      var onlyGenre = tags.length === 1 && specific && x.genre[0] === tags[0] && x.genre.length <= 2;
+      if (x.shared.length < 2 && !x.themes && !x.actors && !x.directed && rare < 2 && !onlyGenre) return;
+      var overlap = x.shared.length / Math.max(1, tags.length + x.genre.length - x.shared.length);
+      var score = x.shared.length * 3 + specific * 2 + overlap * 4 + Math.min(3, x.actors) * 2.5 +
+        (x.directed ? 5 : 0) + 7 * Math.min(2, x.themes) + Math.min(8, plotScore);
+      if (a.year && x.a.year) score += Math.max(0, 1 - Math.abs(a.year - x.a.year) / 35);
+      scored.push({ a: x.a, score: score, i: x.i });
+    });
+    scored.sort(function (l, r) { return r.score - l.score || l.i - r.i; });
+    return scored.map(function (x) { return x.a; });
+  }
+  function cleanSimilar(a, items, blocked) {
+    var ids = Object.create(null), groups = Object.create(null), titles = Object.create(null), out = [];
+    ids[EA.keyOf(a)] = true; if (family(a)) groups[family(a)] = true;
+    if (titleKey(a)) titles[titleKey(a)] = true;
+    (blocked || []).forEach(function (id) { ids['a:' + id] = true; });
+    items.forEach(function (item) {
+      if (out.length >= 12 || !item || !item.id || !item.title || item.isAdult) return;
+      var id = EA.keyOf(item), group = family(item), title = titleKey(item);
+      if (ids[id] || (group && groups[group]) || (title && titles[title])) return;
+      ids[id] = true; if (group) groups[group] = true; if (title) titles[title] = true;
+      out.push(item);
+    });
+    return out;
+  }
+  function current(s) { return currentSimilar === s && state.view === 'detail' && state.anime === s.a; }
+  function paintSimilar(s, items) {
+    if (!current(s)) return;
+    var box = $('dMore'), existing = box.querySelector('.track'), focus = state.focusEl, preserve = focus && box.contains(focus);
+    // Keep a row stable once the viewer starts navigating it. An enriched list
+    // can replace the provisional row before the viewer reaches it.
+    var restoreKey = preserve && focus.__anime && EA.keyOf(focus.__anime), left = existing ? existing.scrollLeft : 0;
+    if (preserve && existing) {
+      var shown = Array.prototype.map.call(existing.children, function (node) { return node.__anime; });
+      if (cleanSimilar(s.a, shown, s.blocked).length === shown.length) return;
     }
-    if (c) { draw(c); return; }
-    EA.aniQuery('query($id:Int){Media(id:$id){nextAiringEpisode{episode airingAt} relations{edges{relationType node{' + FIELDS + ' type}}} recommendations(sort:RATING_DESC,perPage:16){nodes{rating mediaRecommendation{' + FIELDS + '}}}}}', { id: a.id }).then(function (r) {
-      var m = r.Media || {}, rel = [], recs = [];
-      ((m.relations || {}).edges || []).forEach(function (e) { var n = e.node; if (n && n.type === 'ANIME' && REL[e.relationType] && !n.isAdult) rel.push({ label: REL[e.relationType], a: slimAlert(mapFull(n)) }); });
-      ((m.recommendations || {}).nodes || []).forEach(function (n) { var x = n.mediaRecommendation; if (x && !x.isAdult && (n.rating || 0) > 0) recs.push(slimAlert(mapFull(x))); });
-      var d = { next: m.nextAiringEpisode && m.nextAiringEpisode.airingAt ? { ep: m.nextAiringEpisode.episode, at: m.nextAiringEpisode.airingAt } : null, rel: rel, recs: recs.slice(0, 14) };
-      cput(k, d); draw(d);
-    }).catch(function () { /* AniList busy: the rest of the page is already usable */ });
+    var signature = items.map(EA.keyOf).join('|');
+    if (signature === s.signature) return;
+    s.signature = signature; box.innerHTML = '';
+    if (items.length) box.appendChild(EA.makeRow('More like this', items, 'moreRow'));
+    if (preserve) {
+      var cards = box.querySelectorAll('.card'), target = cards[0];
+      for (var i = 0; i < cards.length; i++) if (EA.keyOf(cards[i].__anime) === restoreKey) target = cards[i];
+      setFocus(target || $('dPlay')); if (target) target.parentNode.scrollLeft = left;
+    }
+  }
+  function catalogGenre(s) {
+    var tags = s.a.genres || [];
+    return tags.filter(function (t) { return distinctive(normalized(t)); })[0] || tags[0] || '';
+  }
+  function genreCandidates(kind, genre) {
+    var key = kind + '|' + normalized(genre), now = Date.now();
+    var old = genreLists.filter(function (entry) { return entry.key === key && now < entry.until; })[0];
+    if (old) return old.promise;
+    var entry = { key: key, until: now + 1800000 };
+    var type = kind === 'movie' ? 'movie' : 'series';
+    entry.promise = fetch('https://v3-cinemeta.strem.io/catalog/' + type + '/top/genre=' + encodeURIComponent(genre) + '.json').then(function (r) {
+      if (!r.ok) throw new Error('Catalogue unavailable'); return r.json();
+    }).then(function (data) {
+      return (data.metas || []).slice(0, 60).filter(function (m) { return m.name && m.poster && /^tt\d+$/.test(m.imdb_id || m.id); }).map(function (m) {
+        return { a: { id: m.imdb_id || m.id, kind: kind, title: m.name, cover: m.poster, banner: m.background,
+          year: parseInt(m.year || m.releaseInfo, 10) || null, format: kind === 'movie' ? 'Movie' : 'TV Show', genres: m.genres || [],
+          description: m.description || '', score: m.imdbRating, runtime: m.runtime, director: m.director || [], cast: m.cast || [] }, genres: [genre] };
+      });
+    }).catch(function () { entry.until = Date.now() + 60000; return []; });
+    genreLists.unshift(entry); if (genreLists.length > 10) genreLists.pop();
+    return entry.promise;
+  }
+  function animeSimilar(a) {
+    var k = 'similar:' + a.id, cached = cget(k, 12 * 3600000);
+    if (cached) return Promise.resolve(cached);
+    if (animeRequests[k]) return animeRequests[k];
+    var q = 'query($id:Int){Media(id:$id,type:ANIME){id nextAiringEpisode{episode airingAt} relations{edges{relationType node{id}}} recommendations(sort:RATING_DESC,perPage:20){nodes{rating mediaRecommendation{' + FIELDS + '}}}}}';
+    var request = EA.aniQuery(q, { id: +a.id }).then(function (r) {
+      var m = r.Media; if (!m || +m.id !== +a.id) return null;
+      var exclude = [], recs = [];
+      ((m.relations && m.relations.edges) || []).forEach(function (edge) {
+        if (edge.node && /^(PREQUEL|SEQUEL|ALTERNATIVE|SUMMARY|COMPILATION)$/.test(edge.relationType)) exclude.push(edge.node.id);
+      });
+      ((m.recommendations && m.recommendations.nodes) || []).forEach(function (entry) {
+        if (entry.mediaRecommendation && !entry.mediaRecommendation.isAdult && entry.rating > 0) recs.push(slimAlert(mapFull(entry.mediaRecommendation)));
+      });
+      var d = { blocked: exclude, recs: recs, next: m.nextAiringEpisode && { ep: m.nextAiringEpisode.episode, at: m.nextAiringEpisode.airingAt } };
+      cput(k, d); return d;
+    }, function () { return null; });
+    animeRequests[k] = request; request.then(function () { delete animeRequests[k]; }, function () { delete animeRequests[k]; });
+    return request;
+  }
+  function similarCandidates(s) {
+    var local = ranked(s.a, s.catalogue.concat(s.extra || []));
+    return cleanSimilar(s.a, (s.direct || []).concat(local), s.blocked);
+  }
+  function refreshSimilar(a) {
+    var s = currentSimilar;
+    if (!s || s.restored || s.a !== a || !current(s)) return;
+    var items = similarCandidates(s); paintSimilar(s, items);
+    if (a.kind === 'anime' || items.length >= 4 || s.genreRequest) return;
+    var genre = catalogGenre(s); if (!genre) return;
+    s.genreRequest = true;
+    genreCandidates(a.kind, genre).then(function (entries) {
+      if (!current(s) || !entries.length) return;
+      s.extra = entries; paintSimilar(s, similarCandidates(s));
+    });
+  }
+  function detailMore(a, restored) {
+    var s = currentSimilar = { a: a, catalogue: [], signature: null };
+    if (restored && restored.length) { s.restored = true; paintSimilar(s, restored); return; }
+    if (!a || a.direct) return;
+    s.catalogue = EA.catalogueTitles();
+    refreshSimilar(a);
+    if (a.kind !== 'anime') return;
+    animeSimilar(a).then(function (d) {
+      if (!d || !current(s)) return;
+      if (d.next && (!a.next || a.next.at !== d.next.at)) { a.next = d.next; EA.refreshDetailTags(a); }
+      s.blocked = d.blocked; s.direct = d.recs; paintSimilar(s, similarCandidates(s));
+    });
   }
 
   // ------------------------------------------------------------------ Schedule tab
@@ -201,9 +355,9 @@
       var tm = EA.fmtTime(x.at); if (tm !== lastTime) { lastTime = tm; box.appendChild(el('div', 'sch-time', '<i></i>' + esc(tm))); }
       var st = fmtStatus(x), row = el('div', 'sch-row');
       var it = el('div', 'sch-item focusable' + (st.cls === 'aired' ? ' past' : ''), '<span class="si-img"><img alt="" src="' + esc(x.c || '') + '"></span><span class="si-main"><b>' + esc(store.get('ea_tlang', 'en') === 'romaji' ? x.r : x.t) + '</b><em>Episode ' + x.ep + (x.n ? ' of ' + x.n : '') + '</em><span class="si-tags">' +
-        (x.f ? '<i>' + esc(String(x.f).replace(/_/g, ' ')) + '</i>' : '') + (x.s ? '<i>★ ' + esc(x.s) + '</i>' : '') + (mine && false ? '' : '') + '</span></span><span class="si-side"><b>' + esc(tm) + '</b><span class="si-st ' + st.cls + '">' + esc(st.text) + '</span></span>');
+        (x.f ? '<i>' + esc(String(x.f).replace(/_/g, ' ')) + '</i>' : '') + (x.s ? '<i>' + EA.ic('star', 'Rating') + ' ' + esc(x.s) + '</i>' : '') + (mine && false ? '' : '') + '</span></span><span class="si-side"><b>' + esc(tm) + '</b><span class="si-st ' + st.cls + '">' + esc(st.text) + '</span></span>');
       it.__feed = { k: 'open', x: x }; row.appendChild(it);
-      var bell = el('button', 'si-bell focusable' + (rm[x.id] ? ' on' : ''), EA.ic('bell')); bell.title = 'Remind me'; bell.__feed = { k: 'bell', x: x }; row.appendChild(bell);
+      var bell = el('button', 'si-bell focusable' + (rm[x.id] ? ' on' : ''), EA.ic('bell')); bell.title = rm[x.id] ? 'Remove reminder' : 'Remind me'; bell.setAttribute('aria-label', bell.title); bell.setAttribute('aria-pressed', String(!!rm[x.id])); bell.__feed = { k: 'bell', x: x }; row.appendChild(bell);
       box.appendChild(row);
       if (!firstUpcoming && x.at > Date.now() / 1000) firstUpcoming = it;
     });
@@ -242,5 +396,6 @@
     }
   }
 
-  EA.feed = { show: show, activate: activate, renderRows: renderRows, enrichHome: enrichHome, detailMore: detailMore, _checkAlerts: checkAlerts, _fetchDay: fetchDay, _followed: followed };
+  EA.feed = { show: show, activate: activate, renderRows: renderRows, enrichHome: enrichHome, detailMore: detailMore, refreshSimilar: refreshSimilar, _checkAlerts: checkAlerts, _fetchDay: fetchDay, _followed: followed };
+  if (state.view === 'detail' && state.anime) detailMore(state.anime);
 }());

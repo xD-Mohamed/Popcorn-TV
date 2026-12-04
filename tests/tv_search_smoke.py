@@ -1,0 +1,457 @@
+"""Offline TV catalog and remote regression. Run with Python, Playwright, and Chromium:
+
+    python tests/tv_search_smoke.py
+    python tests/tv_search_smoke.py --player-only
+
+If using a system Chrome installation, set TV_TEST_BROWSER to its executable path.
+"""
+import argparse
+import json
+import io
+import os
+import re
+import threading
+import time
+import wave
+from collections import Counter
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+
+
+class Catalog(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path == "/fixture-media.wav":
+            media = self.server.media
+            request_range = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+            start = int(request_range[1]) if request_range else 0
+            end = min(len(media) - 1, int(request_range[2])) if request_range and request_range[2] else len(media) - 1
+            self.send_response(206 if request_range else 200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Accept-Ranges", "bytes")
+            if request_range:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{len(media)}")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.end_headers()
+            try:
+                self.wfile.write(media[start:end + 1])
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+            return
+        if url.path != "/api":
+            return super().do_GET()
+        params = dict((k, v[0]) for k, v in parse_qs(url.query).items())
+        action, query = params.get("action"), params.get("q", "")
+        kind = "anime"
+        if action in ("movies_home", "movies_search"):
+            kind = "tv" if params.get("type") == "series" else "movie"
+        calls = self.server.counts
+        calls[query, kind] += 1
+        title = query or "Featured"
+        item = dict(kind=kind, title=title, titleRomaji=title, id=13 if kind == "anime" else "tt0000013",
+                    episodes=65, genres=[], synonyms=[], format="TV", year=2024)
+        status, data = 200, {}
+        if action in ("movies_search", "search", "trending"):
+            if query == "outage" and kind == "tv" and calls[query, kind] == 1:
+                status, data = 500, {"error": "Catalog unavailable"}
+            else:
+                if query == "old" or (query == "slow" and kind == "anime"):
+                    time.sleep(1)
+                alternate = dict(item, id=14 if kind == "anime" else "tt0000014", title=title + " Returns")
+                alternate["titleRomaji"] = alternate["title"]
+                data = {"results": [] if query == "empty" else [alternate, item, item]}
+        elif action in ("home", "movies_home"):
+            data = {"rows": [{"title": "Popular", "items": [item]}]}
+        elif action == "tv_meta":
+            data = {"seasons": [{"s": i, "eps": [{"e": j, "name": "Episode %d" % j} for j in (1, 2)]}
+                                for i in (1, 2)]}
+        elif action in ("sources", "movie_sources") and params.get("id") in ("9123", "tt0009123"):
+            data = {"url": f"http://127.0.0.1:{self.server.server_port}/fixture-media.wav", "mp4": True}
+            if action == "sources" and params.get("ep") in ("1", "2"):
+                data["skip"] = {"op": {"start": 10, "end": 20}, "ed": {"start": 89, "end": 84}}
+        elif action == "skip" and params.get("mal") == "9123":
+            if params.get("ep") == "2":
+                time.sleep(.7)
+            if params.get("ep") in ("1", "2"):
+                data = {"recap": {"start": 30, "end": 38}}
+        body = json.dumps(data).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass  # The app cancelled this search.
+
+
+def open_app(page, server):
+    page.add_init_script("""
+        const prefs = {ea_onboard:true, ea_profile:'p1', ea_profiles:[{id:'p1', name:'Me', av:'ninja'}],
+            ea_notice_off:true, ea_tour_done:true, ea_intro:false};
+        Object.keys(prefs).forEach(k => localStorage.setItem(k, JSON.stringify(prefs[k])));
+    """)
+    page.route("**/*", lambda route: route.continue_() if urlsplit(route.request.url).hostname == "127.0.0.1"
+               else route.abort())
+    page.goto("http://127.0.0.1:%d/index.html?nointro=1" % server.server_port, wait_until="domcontentloaded")
+    page.wait_for_function("window.EA && EA.state.focusEl")
+
+
+def select_tab(page, name):
+    page.wait_for_function("window.TVDrawer && TVDrawer.ready() && !document.querySelector('#start:not(.out)')")
+    if page.locator('#drawerToggle').get_attribute('aria-expanded') != 'true':
+        page.locator('#drawerToggle').click()
+    page.wait_for_function("document.querySelector('#drawerToggle').getAttribute('aria-expanded')==='true' && document.querySelector('#nav').getAttribute('aria-hidden')==='false'")
+    page.locator('.tab[data-tab="%s"]' % name).click()
+
+
+def run(page, server):
+    nav_icons = page.locator("#tabs button").evaluate_all("""buttons => buttons.map(button => {
+        const art = button.querySelector('svg[aria-hidden="true"] g');
+        return [button.getAttribute('aria-label'), art && art.innerHTML, art && getComputedStyle(art).fill];
+    })""")
+    assert len(nav_icons) == 5 and len({n[1] for n in nav_icons}) == 5
+    assert all(label and art and fill == "none" for label, art, fill in nav_icons)
+    assert page.locator("#navProf svg.ic").count() == 1
+    assert page.locator("#heroArrows, #hero [data-hd]").count() == 0
+    assert page.locator("#hero .spot-layer").count() == 2
+    assert page.locator('#phud button.pbtn[aria-label] svg.ic').count() == 4
+    assert page.locator('#pTopActions [data-act="menu"], #pTopActions [data-act="next"], #pMainToggle[data-act="toggle"]').count() == 3
+    box, cards = page.locator("#searchInput"), page.locator("#searchGrid .card")
+
+    def search(text):
+        box.fill(text)
+        box.press("Enter")
+
+    def status(text):
+        page.wait_for_function("s => document.querySelector('#searchMsg').innerText.includes(s)", arg=text)
+
+    def tab(name):
+        select_tab(page, name)
+
+    def key():
+        return page.evaluate("EA.state.focusEl.__anime && EA.keyOf(EA.state.focusEl.__anime)")
+
+    tab("search")
+    search("Signal")
+    status("6 results")
+    kinds = cards.evaluate_all("ns => ns.map(n => [n.__anime.kind, n.__anime.title])")
+    assert sorted(k[0] for k in kinds[:3]) == ["anime", "movie", "tv"]
+    assert all(k[1] == "Signal" for k in kinds[:3])
+    for index, (kind, _) in enumerate(kinds[:3]):
+        item = cards.nth(index)
+        item.click()
+        assert page.locator("#detail").get_attribute("data-kind") == kind
+        if kind == "anime":
+            page.locator("#dRangeToggle").click()
+            page.locator("#dRanges").get_by_text("Episodes 51–65", exact=True).click()
+            assert page.locator("#dEps .episode-body b").first.inner_text() == "EP 51"
+            page.locator("#dList").click()
+        elif kind == "tv":
+            page.locator("#dSeasonToggle").click()
+            page.locator("#dRanges").get_by_text("Season 2").click()
+            assert page.locator("#dEps .ep").first.evaluate("e=>e.__ep") == 2001
+        else:
+            assert page.locator("#dEps .ep").count() == 0
+        expected = item.evaluate("e => EA.keyOf(e.__anime)")
+        page.keyboard.press("Escape")
+        assert key() == expected, (kind, expected, key(), page.evaluate("EA.state.view + ' ' + EA.state.focusEl.outerHTML.slice(0,150)"))
+    print("Mixed ranking, catalog identity, episode ranges, seasons and detail Back passed")
+
+    page.locator("#typeChips").get_by_text("Movies", exact=True).click()
+    status("2 results")
+    assert cards.evaluate_all("ns=>ns.every(n=>n.__anime.kind==='movie')")
+    page.locator("#typeChips").get_by_text("All", exact=True).click()
+    search("outage")
+    status("Unavailable: Series")
+    assert cards.count() == 4
+    page.locator("#retrySearch").click()
+    status("6 results")
+    assert [server.counts["outage", k] for k in ("anime", "movie", "tv")] == [1, 1, 2]
+    search("slow")
+    status("4 results")
+    item = cards.first
+    expected = item.evaluate("e=>EA.keyOf(e.__anime)")
+    item.click()
+    status("6 results")
+    page.keyboard.press("Escape")
+    assert key() == expected
+    print("Type filters, partial failures, isolated retry and progressive results passed")
+
+    page.evaluate("window.AbortController = undefined")
+    search("old")
+    box.fill("intermediate")
+    box.fill("empty")
+    status("No matches")
+    page.wait_for_timeout(1100)
+    assert cards.count() == 0 and not server.counts["intermediate", "anime"]
+    box.focus()
+    box.dispatch_event("compositionstart")
+    box.fill("composed")
+    page.wait_for_timeout(400)
+    box.press("Enter")
+    assert box.evaluate("e=>document.activeElement===e") and not server.counts["composed", "anime"]
+    box.dispatch_event("compositionend")
+    status("6 results")
+    box.press("ArrowDown")
+    assert page.evaluate("EA.state.focusEl !== document.getElementById('searchInput')")
+    print("Debounce, legacy stale responses, empty results, IME and D-pad passed")
+
+    tab("list")
+    item = page.locator("#listGrid .card").first
+    expected = item.evaluate("e => EA.keyOf(e.__anime)")
+    item.click()
+    page.keyboard.press("Escape")
+    assert key() == expected
+    page.evaluate("""const anime=EA.store.get('ea_list',[])[0], key=EA.keyOf(anime);
+        EA.store.set('ea_hist',[{key,anime,ep:2},{key,anime,ep:51}]);
+        EA.store.set('ea_progress',{[key]:{anime,ep:2,time:74,dur:1300,ts:Date.now()}});""")
+    tab("browse")
+    page.locator("#browseSections").get_by_text("History", exact=True).click()
+    page.locator("#histGrid .card").last.click()
+    assert "EP 51" in page.locator("#dPlay").inner_text()
+    assert page.locator("#dEps .episode-body b").first.inner_text() == "EP 51"
+    page.locator("#dPlay").click()
+    assert page.evaluate("EA.state.view === 'player' && EA.state.ep === 51 && EA.state.embedResume === 0")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    assert key() == expected and page.evaluate("EA.state.focusEl.__hist.ep") == 51
+    page.keyboard.press("Delete")
+    assert page.evaluate("EA.state.focusEl.__hist.ep") == 2
+    page.keyboard.press("Enter")
+    assert "1:14" in page.locator("#dPlay").inner_text()
+    page.locator("#dPlay").click()
+    assert page.evaluate("EA.state.ep === 2 && EA.state.embedResume === 74")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Delete")
+    assert page.evaluate("EA.state.focusEl.id") == "clearHist"
+    page.keyboard.press("Delete")
+    page.keyboard.press("Escape")
+    assert page.evaluate("EA.state.tab") == "browse"
+    page.keyboard.press("Escape")
+    assert page.evaluate("EA.state.tab") == "discover"
+    print("Library and episode-specific history return, removal, Browse and Home Back passed")
+
+    page.locator('#drawerToggle').click()
+    page.evaluate("""EA.setFocus(document.querySelector('.tab[data-tab="settings"]'))""")
+    page.keyboard.press("Enter")
+    first = page.evaluate("EA.state.focusEl.__set")
+    assert first is not None and page.evaluate("document.querySelector('#setEveryday').contains(EA.state.focusEl)")
+    page.keyboard.press("Enter")
+    assert page.evaluate("EA.state.focusEl.__set") == first and page.evaluate("EA.state.focusEl.offsetParent !== null"), (first, page.evaluate("EA.state.focusEl.outerHTML"))
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("EA.state.focusEl.__set") != first
+    page.locator("#setAdvanced").click()
+    assert page.locator("#tvAdvanced").is_visible()
+    page.keyboard.press("Escape")
+    assert not page.locator("#tvAdvanced").is_visible()
+    assert page.evaluate("EA.state.focusEl.id") == "setAdvanced"
+    page.keyboard.press("Escape")
+    assert page.evaluate("EA.state.tab") == "discover"
+    print("Settings entry, changing a preference, remote focus and Back passed")
+
+
+def check_player(page):
+    def wait(js):
+        page.wait_for_function(js)
+
+    def play(ep):
+        page.evaluate("""ep => EA.play({id:9123, mal:9123, title:'Timed episode', episodes:3}, ep, 0)""", ep)
+        wait("EA.video.readyState >= 2 && EA.video.duration > 90")
+        page.evaluate("EA.video.pause()")
+
+    def at(t):
+        page.evaluate("t => { EA.video.currentTime = t; }", t)
+        wait(f"!EA.video.seeking && Math.abs(EA.video.currentTime - {t}) < .2")
+
+    def focused(action):
+        control = page.locator(f'[data-act="{action}"].hf')
+        control.wait_for(state="visible")
+        assert control.evaluate("""el => {
+          const style = getComputedStyle(el), art = el.querySelector('svg g');
+          return style.color === 'rgb(255, 255, 255)' && style.backgroundColor === 'rgb(232, 90, 22)' &&
+            style.outlineStyle === 'none' &&
+            style.boxShadow === 'none' && art && getComputedStyle(art).stroke === style.color &&
+            parseFloat(getComputedStyle(art).strokeWidth) > 2;
+        }"""), action
+
+    page.evaluate("EA.store.set('ea_autoskip', false)")
+    play(1)
+    wait("EA.state.skip.op && EA.state.skip.recap")
+    assert not page.evaluate("EA.state.skip.ed")
+    at(9)
+    assert not page.locator("#skipBtn").is_visible()
+    at(10)
+    focused("skip")
+    assert "Skip Intro" in page.locator("#skipBtn").inner_text() and page.evaluate("EA.video.currentTime < 11")
+    page.keyboard.press("ArrowDown")
+    focused("toggle")
+    at(12)
+    focused("toggle")
+    page.keyboard.press("ArrowUp")
+    focused("skip")
+    page.keyboard.press("ArrowUp")
+    focused("menu")
+    assert not page.locator("#pmenu").is_visible()
+    page.keyboard.press("Enter")
+    assert page.locator("#pmenu").is_visible()
+    page.keyboard.press("Escape")
+    page.keyboard.press("ArrowUp")
+    focused("skip")
+    page.keyboard.press("Enter")
+    wait("EA.video.currentTime >= 20 && !EA.state.skipActive")
+    focused("toggle")
+    page.keyboard.press("Enter")
+    wait("!EA.video.paused")
+    page.keyboard.press("Enter")
+    wait("EA.video.paused")
+    at(11)
+    focused("toggle")
+    at(31)
+    focused("skip")
+    assert "Skip Recap" in page.locator("#skipBtn").inner_text()
+    at(38)
+    focused("toggle")
+    assert not page.locator("#skipBtn").is_visible()
+    page.keyboard.press("ArrowUp")
+    focused("menu")
+    assert not page.locator("#pmenu").is_visible()
+    page.keyboard.press("ArrowLeft")
+    focused("back")
+    page.keyboard.press("ArrowRight")
+    focused("menu")
+    page.keyboard.press("ArrowRight")
+    focused("next")
+    page.keyboard.press("Enter")
+    wait("EA.state.ep === 2 && EA.video.readyState >= 2")
+    page.evaluate("EA.video.pause()")
+    at(10)
+    focused("skip")
+    play(3)
+    page.wait_for_timeout(850)
+    assert not page.evaluate("EA.state.skip.op || EA.state.skip.recap || EA.state.skipActive")
+    assert not page.locator('[data-act="next"]').is_visible()
+    page.evaluate("EA.store.set('ea_autoskip', true)")
+    play(1)
+    page.evaluate("EA.video.currentTime = 11")
+    wait("EA.video.currentTime >= 20 && !EA.state.skipActive")
+    page.evaluate("EA.store.set('ea_autoskip', false)")
+    page.evaluate("EA.play({id:'tt0009123', kind:'movie', title:'Film'},1,0)")
+    wait("EA.video.readyState >= 2")
+    page.keyboard.press("ArrowUp")
+    focused("menu")
+    assert not page.locator("#pmenu").is_visible()
+    page.keyboard.press("Enter")
+    assert page.locator("#pmenu").is_visible()
+    bounds = page.locator("#pMainToggle").bounding_box()
+    viewport = page.viewport_size
+    assert abs(bounds["x"] + bounds["width"] / 2 - viewport["width"] / 2) < 1
+    assert abs(bounds["y"] + bounds["height"] / 2 - viewport["height"] / 2) < 1
+    print("Player center, gear selection, timed intro and recap focus, manual override, expiry and episode isolation passed")
+    page.evaluate("EA.video.pause(); EA.state.os.off = 1.5; EA.state.os.rate = .98")
+    def choose(label):
+        page.locator("#mrows .mrow").filter(has=page.get_by_text(label, exact=True)).click()
+
+    choose("Subtitle appearance")
+    selected_row = page.locator("#mrows .mrow.sel")
+    assert selected_row.evaluate("""row => getComputedStyle(row).backgroundColor === 'rgb(232, 90, 22)' &&
+        ['.ml','.mv'].every(s => getComputedStyle(row.querySelector(s)).color === 'rgb(255, 255, 255)') &&
+        getComputedStyle(row).outlineStyle === 'none' && getComputedStyle(row).boxShadow === 'none'""")
+    overlay = page.locator("#embedSubs")
+    assert "هكذا" in overlay.evaluate("el => getComputedStyle(el,'::before').content")
+    original_size = overlay.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+    choose("Text color")
+    assert overlay.evaluate("el => getComputedStyle(el).color") == "rgb(255, 228, 107)"
+    choose("Text size")
+    assert overlay.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") > original_size
+    choose("Background")
+    assert overlay.evaluate("el => getComputedStyle(el).backgroundColor") == "rgba(0, 0, 0, 0.68)"
+    original_bottom = overlay.evaluate("el => parseFloat(getComputedStyle(el).bottom)")
+    choose("Position")
+    assert overlay.evaluate("el => parseFloat(getComputedStyle(el).bottom)") != original_bottom
+    assert page.evaluate("[EA.state.os.idx,EA.state.os.off,EA.state.os.rate]") == [-1,1.5,.98]
+    page.evaluate("""Object.assign(EA.state.os,{idx:0,userPick:true,items:[{lang:'ar'}],cues:[{s:0,e:99,text:'ترجمة فعلية'}]})""")
+    wait("document.getElementById('embedSubs').textContent === 'ترجمة فعلية'")
+    choose("Text color")
+    assert overlay.evaluate("el => getComputedStyle(el).color") == "rgb(165, 243, 255)"
+    assert page.evaluate("[EA.state.os.idx,EA.state.os.off,EA.state.os.rate]") == [0,1.5,.98]
+    choose("Subtitle timing")
+    assert page.evaluate("EA.state.os.off") == 2
+    page.keyboard.press("Escape")
+    assert page.locator("#pmenu .mhead").inner_text() == "Playback settings"
+    assert page.locator("#mrows .sel .ml").inner_text() == "Subtitle appearance"
+    page.keyboard.press("Escape")
+    assert not page.locator("#pmenu").is_visible()
+    assert page.evaluate("EA.store.get('ea_subcolor') === 'cyan' && EA.store.get('ea_subsize') === 'l'")
+    assert not page.locator("#player[data-sub-preview]").count()
+    page.keyboard.press("Enter")
+    wait("!EA.video.paused")
+    print("Subtitle appearance previews, live cues, retained calibration, saved settings and return to playback passed")
+    wait("document.querySelector('#pMainToggle[data-lg-refract]') && document.querySelector('#phud .pbottom[data-lg-refract]')")
+    assert page.locator("#player [data-lg-refract]").count() == 2
+    for node in ("#phud .ptop", "#phud [data-act=back]", "#pTopActions", "#phud [data-act=menu]", "#phud [data-act=next]", "#pmenu"):
+        assert page.locator(node).evaluate("e => getComputedStyle(e).backdropFilter") == "none"
+    assert page.locator("#phud").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0.27)"
+    for selector in ("#phud .ptop", "#pMainToggle", "#pTopActions", "#phud .pbottom", "#phud [data-act=menu]"):
+        assert page.locator(selector).evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
+    assert page.locator("#pMainToggle").evaluate("e => getComputedStyle(e).backdropFilter") == "none"
+    page.keyboard.press("ArrowDown")
+    focused("toggle")
+    assert "url(" in page.locator("#pMainToggle").evaluate("e => getComputedStyle(e).backdropFilter")
+    page.keyboard.press("ArrowUp")
+    focused("menu")
+    assert page.locator("#pMainToggle").evaluate("e => getComputedStyle(e).backdropFilter") == "none"
+    assert page.locator("#pMainToggle").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
+    wait("getComputedStyle(document.getElementById('phud')).opacity === '0'")
+    assert page.locator("#video").evaluate("e => getComputedStyle(e).opacity === '1' && getComputedStyle(e).filter === 'none'")
+    page.mouse.move(50, 58)
+    wait("getComputedStyle(document.getElementById('phud')).opacity === '1'")
+    page.keyboard.press("Enter")
+    wait("EA.video.paused")
+    page.wait_for_timeout(3800)
+    assert page.locator("#phud").evaluate("e => getComputedStyle(e).opacity") == "1"
+    page.keyboard.press("ArrowUp")
+    focused("menu")
+    assert not page.locator("#pmenu").is_visible()
+    print("Solid orange selection, white glyphs and labels, restricted glass, idle fade and pointer reveal passed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--player-only", action="store_true")
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Catalog, directory=str(PUBLIC)))
+    server.counts = Counter()
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as writer:
+        writer.setparams((1, 1, 8000, 0, "NONE", "not compressed"))
+        writer.writeframes(b"\x80" * 8000 * 100)
+    server.media = buffer.getvalue()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ.get("TV_TEST_BROWSER"))
+            page = browser.new_page(viewport={"width": 1920, "height": 1080})
+            page.set_default_timeout(7000)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            open_app(page, server)
+            if not args.player_only:
+                run(page, server)
+            check_player(page)
+            assert not errors, errors
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()

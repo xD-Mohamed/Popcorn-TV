@@ -12,7 +12,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for d, dirs, files in os.walk(pub):
         dirs[:] = [x for x in dirs if x not in WEB_ONLY_DIRS]                       # games etc. are loaded from the website, not packed into the TV app
         for f in sorted(files):
-            if f in WEB_ONLY or f.startswith('_t.'): continue
+            if f in WEB_ONLY or f == "sponsor.js" or f.startswith('_t.'): continue
             p = os.path.join(d, f)
             rel = os.path.relpath(p, pub)
             if LITE and rel == "index.html":

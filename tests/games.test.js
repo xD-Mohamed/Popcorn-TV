@@ -23,7 +23,8 @@ test('OmniRift files are on the site: the game page, the remote adapter and ever
 test('Gamehub in the app: card + full-screen frame with gamepad/autoplay/fullscreen and the creator credit; can be hidden; not in the app packages', () => {
   const main = read('public/main.js'), html = read('public/index.html');
   assert.match(html, /<iframe id="gameFrame"[^>]*allow="gamepad; autoplay; fullscreen"/);
-  assert.match(html, /data-tab="games"/);
+  assert.match(html, /data-tab="browse"/); assert.doesNotMatch(html, /data-tab="games"/);
+  assert.match(main, /\['games',\s*'[^']+',\s*'[^']+'\]/, 'Browse exposes the section');
   assert.match(main, /by: '@unboxingdetective', link: 'https:\/\/www\.youtube\.com\/@unboxingdetective'/);
   assert.match(main, /' — made by ' \+ g\.by \+ ' on YouTube · '/);
   assert.match(main, /\['ea_c_games', 'Gamehub', true, SHOWN, applyCats\]/);

@@ -69,7 +69,7 @@ test('Lite client: Best source is the default, Sources sheet, automatic next sou
   assert.ok(/\['best', 'Best source'/.test(m) && /store\.get\('ea_msrc', 'best'\)/.test(m));
   assert.ok(/function openSources\(\)/.test(m) && /function chooseSource\(\)/.test(m) && /state\.liteOnly = x\.id/.test(m) && /only: lonly/.test(m));
   assert.ok(/function liteAdvance\(/.test(m) && /if \(ED_LITE && liteAdvance\('stopped'\)\) return true;/.test(m));
-  assert.ok(h.includes('data-act="sources"') && h.includes('id="pSub"'));
+  assert.ok(m.includes("key: 'sources', label: 'Sources'") && h.includes('id="pSub"'), 'stream selection remains in the Lite player’s advanced menu');
 });
 
 test('Direct stream: Samsung player first, the server relay as the second route (no-CORS hosts), address sniffing, relay accepts hls=1', () => {
@@ -88,7 +88,8 @@ test('Tizen 3.0 (Chromium 47): no CSS variables, so novars.js writes their value
   assert.ok(html.includes('<script src="novars.js"></script>') && !/<link rel="stylesheet" href="styles\.css">/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')));
   assert.ok(/CSS\.supports\('--a', '0'\)/.test(nv) && /novars=1/.test(nv) && /window\.EA_setVars/.test(nv) && !/=>|`|\blet\b|\bconst\b/.test(nv), 'plain ES5');
   assert.ok(/window\.EA_setVars\(\{ '--accent-rgb': rgb/.test(m) && /window\.EA_NOVARS && store\.get\('ea_ui', 'classic'\) !== 'classic'/.test(m));
-  assert.ok(/first && !window\.EA_NOVARS/.test(r('public/start.js')));
+  assert.match(m, /var UI_CINE = false/);
+  assert.doesNotMatch(r('public/start.js').split('function run()')[1], /showLook|lookPicker/);
   // the substitution really leaves no var() behind for the real style sheet
   const css = r('public/styles.css'), root = /:root\s*\{([^}]*)\}/.exec(css)[1], vars = {};
   root.split(';').forEach(x => { const i = x.indexOf(':'); if (i > 0) vars[x.slice(0, i).trim()] = x.slice(i + 1).trim(); });

@@ -1,19 +1,40 @@
-// Start-up: opening animation, profiles, optional 4-digit lock, "connect your list", look (Classic / Modern), crash-loop safe mode.
+// TV startup, viewer profiles, and migration of existing profile data.
 // Runs BEFORE the app: the app scripts are loaded from here once the profile is known, so every per-profile key (history, list, progress, AniList link)
 // is read from the right profile from the very first line. Plain ES5 (Tizen 4 / Chromium 56).
 (function () {
   'use strict';
   var LS = window.localStorage, UA = navigator.userAgent, CV = +((UA.match(/Chrome\/(\d+)/) || [0, 0])[1]);
-  var APP = ['avp.js', 'iq.js', 'qr.js', 'iptv.js', 'main.js', 'feed.js', 'sponsor.js', 'live.js', 'matchora.js', 'providers.js', 'sports.js', 'dream.js'];
+  var APP = ['avp.js', 'iq.js', 'qr.js', 'iptv.js', 'main.js', 'feed.js', 'live.js', 'matchora.js', 'providers.js', 'sports.js', 'dream.js'];
+  if (!window.PopcornArt) APP.unshift('tv-art.js');
   function get(k, d) { try { var v = LS.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function set(k, v) { try { LS.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
   function del(k) { try { LS.removeItem(k); } catch (e) { /* ignore */ } }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var LOWEND = CV > 0 && CV < 69;
-  function scale() { var w = window.innerWidth, h = window.innerHeight; document.documentElement.style.fontSize = Math.max(12, Math.min(w / 96, h / 54)) + 'px'; }      // same sizing rule as main.js (it has not loaded yet)
+  // Startup and the main app share this listener. A Samsung IME can shrink
+  // the available height while the TV's display and layout width stay fixed.
+  var samsungTV = /Tizen|SMART-TV/i.test(UA), layoutWidth = 0, layoutHeight = 0, layoutOrientation = '';
+  var keyboardResized = false, lastTextBlur = 0;
+  function textField(element) {
+    return !!element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable);
+  }
+  function scale() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var rotation = window.screen && window.screen.orientation;
+    var orientation = rotation && rotation.type || String(window.orientation || 0);
+    if (samsungTV && w === layoutWidth && orientation === layoutOrientation && h < layoutHeight &&
+        (keyboardResized || textField(document.activeElement) || Date.now() - lastTextBlur < 450)) {
+      keyboardResized = true;
+      return;
+    }
+    layoutWidth = w; layoutHeight = h; layoutOrientation = orientation; keyboardResized = false;
+    document.documentElement.style.fontSize = Math.max(12, Math.min(w / 96, h / 54)) + 'px';
+  }
+  if (samsungTV) document.addEventListener('blur', function (event) {
+    if (textField(event.target)) lastTextBlur = Date.now();
+  }, true);
   scale(); window.addEventListener('resize', scale);
-  var NOINTRO = /[?&]nointro=1/.test(location.search);                       // the Android shell asks for this after the web view crashed                       // Tizen 4 (Chromium 56) and Tizen 5 (Chromium 63): no animation, straight to the profile step
 
   // ------------------------------------------------------------------ crash-loop safe mode
   // main.js clears ea_boot when it has started properly. Three starts in a row that never got that far -> Classic look, Lite mode, no animation.
@@ -144,19 +165,6 @@
   function btn(label, fn, cls) { var b = el('button', 'sbtn' + (cls ? ' ' + cls : ''), label); b.__go = fn; return b; }
   function panel(cls) { var r = ensureRoot(); r.innerHTML = ''; var p = el('div', 'sp ' + (cls || '')); r.appendChild(p); return p; }
 
-  // ------------------------------------------------------------------ intro animation
-  function letters(w) { var o = ''; for (var i = 0; i < w.length; i++) o += '<u style="animation-delay:' + (1.95 + i * 0.06).toFixed(2) + 's">' + w.charAt(i) + '</u>'; return o; }
-  function intro(done, light) {
-    var r = ensureRoot(), fin = false;
-    r.innerHTML = '<div class="in-bloom"></div><div class="in-wrap' + (light ? ' light' : '') + '"><div class="in-logo"><svg class="in-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/></svg><img src="logo.svg" alt=""></div>' +
-      '<div class="in-word"><span class="w1">' + letters('ANI') + '</span><span class="w2">' + letters('ULTIMATIUM') + '</span></div><div class="in-tag">Anime · Movies · Live TV</div></div>';
-    set('ea_ifail', (get('ea_ifail', 0) | 0) + 1);                                      // cleared when the animation ends: if the page dies during it, the next start uses a lighter one (then none)
-    function end() { if (fin) return; fin = true; clearTimeout(t); set('ea_ifail', 0); active = null; r.className = 'out'; setTimeout(function () { r.innerHTML = ''; done(); }, 260); }
-    var t = setTimeout(end, 3300);
-    active = { rows: [], onKey: function () { end(); return true; }, back: end };
-    r.onclick = end;
-  }
-
   // ------------------------------------------------------------------ screens
   function stepDots(n, of) { var s = '<div class="sdots">'; for (var i = 1; i <= of; i++) s += '<i' + (i === n ? ' class="on"' : '') + '></i>'; return s + '</div>'; }
 
@@ -187,9 +195,9 @@
     screen([[inp], [next, back]], { start: [0, 0], back: function () { chooseAvatar(ctx); } });
   }
 
-  // 4-digit pad. mode 'set' (enter twice) or 'ask' (verify against hash); calls ok(pin) / skip()
+  // Only previously locked profiles need this one-time migration.
   function pinPad(o) {
-    var p = panel(), pin = '', first = null;
+    var p = panel(), pin = '';
     p.innerHTML = (o.steps ? stepDots(o.stepNo, o.steps) : '') + '<h1>' + esc(o.title) + '</h1><p class="ssub">' + esc(o.sub || '') + '</p><div class="pdots"><i></i><i></i><i></i><i></i></div><div class="pmsg"></div><div class="ppad"></div>';
     var pad = p.querySelector('.ppad'), dots = p.querySelectorAll('.pdots i'), msg = p.querySelector('.pmsg'), rows = [];
     function paint() { for (var i = 0; i < 4; i++) dots[i].className = i < pin.length ? 'on' : ''; }
@@ -198,60 +206,47 @@
       if (pin.length >= 4) return; pin += n; paint(); msg.textContent = ''; msg.className = 'pmsg';
       if (pin.length < 4) return;
       setTimeout(function () {
-        if (o.mode === 'set') { if (first === null) { first = pin; pin = ''; paint(); p.querySelector('h1').textContent = 'Enter it once more'; return; } if (first !== pin) { first = null; p.querySelector('h1').textContent = o.title; bad('Those did not match. Start again.'); return; } o.ok(pin); }
-        else if (o.check(pin)) o.ok(pin); else bad('Wrong PIN');
+        if (o.check(pin)) o.ok(); else bad('Wrong PIN');
       }, 120);
     }
     var keys = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['⌫', '0', 'Clear']];
     keys.forEach(function (kr) { var line = el('div', 'prow'), cells = []; kr.forEach(function (k) { var b = btn(k, function () { if (k === '⌫') { pin = pin.slice(0, -1); paint(); } else if (k === 'Clear') { pin = ''; paint(); } else digit(k); }, 'pk'); line.appendChild(b); cells.push(b); }); pad.appendChild(line); rows.push(cells); });
     var ex = el('div', 'srow'), br = [];
-    if (o.skip) { var sk = btn(o.skipLabel || 'Skip for now', o.skip); ex.appendChild(sk); br.push(sk); }
     if (o.cancel) { var ca = btn('Cancel', o.cancel); ex.appendChild(ca); br.push(ca); }
     if (br.length) { p.appendChild(ex); rows.push(br); }
-    screen(rows, { start: [1, 1], back: o.cancel || o.skip, onKey: function (k) { if (/^d\d$/.test(k)) { digit(k.charAt(1)); return true; } if (k === 'back' && pin.length) { pin = pin.slice(0, -1); paint(); return true; } return false; } });
+    screen(rows, { start: [1, 1], back: o.cancel, onKey: function (k) { if (/^d\d$/.test(k)) { digit(k.charAt(1)); return true; } if (k === 'back' && pin.length) { pin = pin.slice(0, -1); paint(); return true; } return false; } });
   }
 
-  function lockStep(ctx) {                                                         // "Add a 4-digit lock"
-    pinPad({ mode: 'set', title: 'Add a 4-digit lock', sub: 'Keeps this profile private. You can turn it off any time in Settings.', steps: ctx.steps, stepNo: 2, skipLabel: 'Skip for now',
-      ok: function (pin) { ctx.pin = pin; ctx.afterLock(ctx); }, skip: function () { ctx.pin = null; ctx.afterLock(ctx); }, cancel: null, back: null });
-    active.back = function () { nameStep(ctx); };
-  }
   function listStep(ctx) {                                                         // "Connect to your list!"
-    var p = panel(); p.innerHTML = (ctx.steps ? stepDots(3, ctx.steps) : '') + '<div class="alico"><svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="44" rx="8" fill="#ff3d7f" opacity=".25"/><path d="M20 24h24M20 32h24M20 40h14" stroke="#ff3d7f" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="44" r="9" fill="#3ddc97"/><path d="M43.5 44.2l3.2 3.2 5.8-6" stroke="#06241a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Connect to your list!</h1><p class="ssub">Link AniList to keep your watchlist and episode progress in step with your other apps. It is optional, and you can do it later under Account.</p>';
+    var p = panel(); p.innerHTML = (ctx.steps ? stepDots(2, ctx.steps) : '') + '<div class="alico"><svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="44" rx="8" fill="#ff3d7f" opacity=".25"/><path d="M20 24h24M20 32h24M20 40h14" stroke="#ff3d7f" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="44" r="9" fill="#3ddc97"/><path d="M43.5 44.2l3.2 3.2 5.8-6" stroke="#06241a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Connect to your list!</h1><p class="ssub">Link AniList to keep your watchlist and episode progress in step with your other apps. It is optional, and you can do it later under Account.</p>';
     var row = el('div', 'srow'), a = btn('Connect AniList', function () { ctx.al = true; ctx.afterList(ctx); }, 'pri'), b = btn('Maybe later', function () { ctx.al = false; ctx.afterList(ctx); });
     row.appendChild(a); row.appendChild(b); p.appendChild(row);
-    screen([[a, b]], { back: function () { if (ctx.afterLockBack) ctx.afterLockBack(ctx); else lockStep(ctx); } });
+    screen([[a, b]], { back: function () { nameStep(ctx); } });
   }
-  function lookStep(ctx, done) {                                                   // "Choose your look"
-    var p = panel('wide'); p.innerHTML = (ctx.steps ? stepDots(4, ctx.steps) : '') + '<h1>Choose your look</h1><p class="ssub">You can switch any time in Settings.</p><div class="looks"></div>';
-    var box = p.querySelector('.looks'), cl, mo;
-    function card(kind, title, cap, mock) { var b = el('button', 'look', '<div class="mock ' + kind + '">' + mock + '</div><b>' + title + '</b><i>' + cap + '</i>'); b.__go = function () { set('ea_ui', kind); done(); }; box.appendChild(b); return b; }
-    cl = card('classic', 'Classic', 'For low-end devices', '<u class="m-top"></u><u class="m-hero"></u><u class="m-row"></u><u class="m-row"></u>');
-    mo = card('modern', 'Modern', 'For a better looking UI', '<u class="m-rail"></u><u class="m-hero"></u><u class="m-row"></u><u class="m-row"></u>');
-    var ci = card('cine', 'Cinematic', 'Apple TV style · newer TVs', '<u class="m-hero"></u><u class="m-nav"></u><u class="m-title"></u><u class="m-btn"></u><u class="m-row"></u>');
-    screen([[cl, mo, ci]], { start: [0, LOWEND || get('ea_lite', false) ? 0 : 1], back: function () { listStep(ctx); } });
-  }
-
   // ------------------------------------------------------------------ profile creation flows
   function createFlow(opts, finished) {                                            // opts.first: first profile of this device (also picks the look); opts.cancel: back out (adding another profile)
-    var first = !!opts.first, ctx = { av: opts.av || 'ninja', name: '', pin: null, al: false, steps: first ? 4 : 3, cancel: opts.cancel };
+    var first = !!opts.first, ctx = { av: opts.av || 'ninja', name: '', al: false, steps: 2, cancel: opts.cancel };
     function save() {
       var l = profiles(), id = first && !byId('p1') ? 'p1' : nextId(), p = { id: id, name: ctx.name, av: ctx.av };
       if (ctx.img) p.img = ctx.img;
-      if (ctx.pin) p.pin = hash(ctx.pin, id);
       l.push(p); set('ea_profiles', l); set('ea_onboard', true);
       if (ctx.al) { try { sessionStorage.setItem('ea_al_go', '1'); } catch (e) { /* ignore */ } }
       finished(id);
     }
-    ctx.afterName = function () { lockStep(ctx); };
-    ctx.afterLock = function () { listStep(ctx); };
-    ctx.afterList = function () { if (first && !window.EA_NOVARS) lookStep(ctx, save); else { if (first) set('ea_ui', 'classic'); save(); } };      // Tizen 3 (no CSS variables): Classic only
+    ctx.afterName = listStep;
+    ctx.afterList = save;
     chooseAvatar(ctx);
   }
 
   // ------------------------------------------------------------------ picker + PIN check
   function askPin(p, ok, cancel) {
-    pinPad({ mode: 'ask', title: 'Enter the PIN for ' + p.name, sub: '', check: function (pin) { return hash(pin, p.id) === p.pin; }, ok: ok, cancel: cancel });
+    pinPad({ title: 'Unlock ' + p.name, sub: 'Enter the old PIN once to finish updating this profile.',
+      check: function (pin) { return hash(pin, p.id) === p.pin; }, cancel: cancel,
+      ok: function () {
+        var list = profiles();
+        list.forEach(function (entry) { if (entry.id === p.id) delete entry.pin; });
+        set('ea_profiles', list); delete p.pin; ok();
+      } });
   }
   function picker(chosen, opts) {
     opts = opts || {};
@@ -304,7 +299,7 @@
   }
   function boot(id) {
     activate(id);
-    var r = ensureRoot(); r.innerHTML = '<div class="in-load"><img src="logo.svg" alt=""></div>'; active = null;
+    var r = ensureRoot(); r.innerHTML = '<div class="in-load"><img src="icon.png" alt=""></div>'; active = null;
     loadApp();
   }
   // Fatal start-up problem: a clear screen with a way out instead of a black page
@@ -326,15 +321,6 @@
     removeCurrent: function () { var p = this.current(); if (p) confirmRemove(p, function () { closeRoot(); }, function () { closeRoot(); }); },
     manage: function (done) { picker(function (id) { set('ea_profile', id); try { sessionStorage.setItem('ea_switch', '1'); } catch (e) { /* ignore */ } location.reload(); }, { edit: true, only: true, cancel: function () { closeRoot(); if (done) done(); }, removed: function () { if (done) done(); } }); },
     add: function () { createFlow({ first: false, cancel: function () { closeRoot(); } }, function (id) { set('ea_profile', id); try { sessionStorage.setItem('ea_switch', '1'); } catch (e) { /* ignore */ } location.reload(); }); },
-    setPin: function (done) {                                                      // set or change the lock of the current profile
-      var p = this.current(); if (!p) return;
-      function setNew() { pinPad({ mode: 'set', title: 'New 4-digit lock', sub: 'Asked when this profile is opened.', ok: function (pin) { var l = profiles(); l.forEach(function (x) { if (x.id === p.id) x.pin = hash(pin, p.id); }); set('ea_profiles', l); closeRoot(); if (done) done(); }, cancel: function () { closeRoot(); } }); }
-      if (p.pin) askPin(p, setNew, function () { closeRoot(); }); else setNew();
-    },
-    clearPin: function (done) {                                                    // turn the lock off (needs the current PIN)
-      var p = this.current(); if (!p || !p.pin) { if (done) done(); return; }
-      askPin(p, function () { var l = profiles(); l.forEach(function (x) { if (x.id === p.id) delete x.pin; }); set('ea_profiles', l); closeRoot(); if (done) done(); }, function () { closeRoot(); });
-    },
     remove: function (id, allowLast) {                                             // allowLast: the only profile may go too (the app then starts with a new one)
       var l = profiles().filter(function (x) { return x.id !== id; }); if (!l.length && !allowLast) return false; set('ea_profiles', l);
       Object.keys(LS).forEach(function (k) { if (id === 'p1' ? PERP.test(k) : k.slice(-(id.length + 1)) === '@' + id) del(k); });   // its list, history and progress go with it (the first profile keeps them under the plain names)
@@ -349,23 +335,18 @@
 
   // ------------------------------------------------------------------ run
   function run() {
-    var l = profiles(), done = !!get('ea_onboard', false) && l.length > 0, switching = false;
-    try { switching = sessionStorage.getItem('ea_switch') === '1'; sessionStorage.removeItem('ea_switch'); } catch (e) { /* ignore */ }
-    var ifail = get('ea_ifail', 0) | 0;
-    var animate = get('ea_intro', true) !== false && !LOWEND && !get('ea_lite', false) && !window.EA_SAFE && !switching && !NOINTRO && ifail < 2;
-    function afterIntro() {
-      if (window.EA_SAFE) { boot(done ? get('ea_profile', l[0].id) : 'p1'); return; }
-      if (!done) {
-        // an upgrade keeps the old data: the first profile is p1 and uses the old, unsuffixed keys
-        createFlow({ first: true }, function (id) { boot(id); }); return;
-      }
-      var cur = byId(get('ea_profile', '')) || l[0];
-      if (switching) { boot(cur.id); return; }
-      if (l.length > 1) { picker(function (id) { set('ea_profile', id); boot(id); }); return; }
-      if (cur.pin) { askPin(cur, function () { boot(cur.id); }); return; }
-      boot(cur.id);
+    var list = profiles();
+    if (!list.length) {
+      list = [{ id: 'p1', name: 'My profile', av: 'ninja' }];
+      set('ea_profiles', list);
+      set('ea_onboard', true);
     }
-    if (animate) intro(afterIntro, ifail === 1); else afterIntro();
+    var current = byId(get('ea_profile', '')) || list[0];
+    var switching = false;
+    try { switching = sessionStorage.getItem('ea_switch') === '1'; sessionStorage.removeItem('ea_switch'); } catch (e) {}
+    if (list.length > 1 && !switching) { picker(function (id) { boot(id); }); return; }
+    if (current.pin) { askPin(current, function () { boot(current.id); }); return; }
+    boot(current.id);
   }
   if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
 }());

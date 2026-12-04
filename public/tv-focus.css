@@ -1,0 +1,30 @@
+/* Orange marks the remote target. The whole control takes the brand colour. */
+.cinema-tv { --remote-fill: #e85a16; }
+.cinema-tv .focusable.focused { outline: 0; box-shadow: none; }
+.cinema-tv #tabs .tab.active { background: transparent; color: #fff; font-weight: 680; }
+.cinema-tv #navProf, .cinema-tv .harr {
+  color: #fff; background: transparent; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.cinema-tv #app button.focusable.focused,
+.cinema-tv #app #tabs .tab.focused,
+.cinema-tv #app #tabs .tab.active.focused,
+.cinema-tv #app #heroInfo.focused,
+.cinema-tv #app #viewSettings .setr.focused,
+.cinema-tv #app #viewSettings #setAdvanced.focused,
+.cinema-tv #app #detail .chip.focused,
+.cinema-tv #app #dEps .ep.focused {
+  background: #e85a16; background: var(--remote-fill); color: #fff; border-color: transparent;
+  box-shadow: none; outline: none; text-shadow: none;
+}
+.cinema-tv #app #heroInfo.focused::after { opacity: 0; }
+.cinema-tv #app #viewSettings .setr.focused b, .cinema-tv #app #viewSettings .setr.focused i,
+.cinema-tv #app #dEps .ep.focused strong, .cinema-tv #app #dEps .ep.focused small,
+.cinema-tv #app .browse-links .focusable.focused .ic, .cinema-tv .chip.focused .ic { color: #fff; }
+.cinema-tv .card.focused .poster, .cinema-tv #genrePanel .card.focused .poster { box-shadow: 0 0 0 .15rem var(--remote-fill); }
+.cinema-tv .card.focused .ct, .cinema-tv #genrePanel .card.focused .ct, .cinema-tv #searchGrid .card.focused .ct { color: #ff7859; font-weight: 700; }
+.cinema-tv #app #browseSections .collection-tile.focused .collection-arrow { background: var(--remote-fill); color: #fff; border-color: transparent; }
+.cinema-tv #app #browseSections .collection-tile.focused { outline: .15rem solid var(--remote-fill); outline-offset: .08rem; }
+@media (forced-colors: active) {
+  .cinema-tv .focusable.focused { outline: 2px solid Highlight; }
+}

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
 test('Worker guard: does nothing without ANUBIS_SECRET; with it, only the website pages need the Anubis header; the API, player, games and pairing stay open', async () => {
   const { guard, needsAnubis } = await import('../worker/guard.mjs');
@@ -44,10 +44,10 @@ test('OmniRift is back in the full app only: hosted on the website, credited, no
   assert.match(read('NOTICE.md'), /OmniRift[\s\S]{0,300}not MIT licensed/);
 });
 
-test('"Officially on Unlinked" notice: top bar in the app and at the top of the README', () => {
-  assert.match(read('public/index.html'), /<div id="offBar">AniUltimatium apps are officially available on <b>Unlinked<\/b> &middot; code <b>9B671025<\/b><\/div>/);
-  assert.match(read('public/lite.html'), /id="offBar"/); assert.match(read('public/styles.css'), /#offBar\{position:fixed;top:0/);
-  assert.match(read('README.md').split('\n').slice(0, 6).join('\n'), /officially available on Unlinked, code: `9B671025`/);
+test('the full TV shell opens without the Unlinked promotional banner', () => {
+  const html = read('public/index.html');
+  assert.doesNotMatch(html, /id="offBar"|9B671025|officially available on Unlinked/i);
+  assert.match(html, /data-tab="discover"/);
 });
 
 test('Browser check (worker/challenge.mjs): inactive without CHALLENGE_SECRET; gates only the website pages; page solves in plain ES5 and the answer is verified; cookie lets pages through', async () => {
@@ -86,18 +86,19 @@ test('v1.33: Embed.su and MoviesAPI servers, title_extra (cast, trailers, fanart
   assert.match(ex, /assets\\\.fanart\\\.tv/, 'only fanart.tv image hosts are accepted');
   for (const id of ['dLogo', 'dCast', 'dTrailer', 'trailer', 'trailerFrame', 'trailerClose', 'heroLogo']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(main, /if \(state\.trailerOn\) \{ closeTrailer\(\); return; \}/); assert.match(main, /youtube-nocookie\.com\/embed\//);
-  assert.match(main, /sk\.recap && t >= sk\.recap\.start - 1/); assert.match(api, /types=recap&types=mixed-op&types=mixed-ed/);
+  assert.match(main, /recap: 'Skip Recap'/); assert.match(main, /t >= r\.start && t < r\.end/); assert.match(api, /types=recap&types=mixed-op&types=mixed-ed/);
   assert.match(css, /body\.ui-modern \.row\{-webkit-animation:risein/); assert.match(css, /prefers-reduced-motion:reduce/); assert.match(css, /body\.desktop\.ui-modern \.view[^{]*\{scroll-behavior:smooth\}/);
 });
 
-test('v1.34: subtitle timer for plain players, subtitles button shows on/off and language, new keys do not touch the XPlayBox or Look settings', () => {
+test('v1.34: subtitle timer for plain players, captions are chosen through the gear, new keys do not touch the XPlayBox or Look settings', () => {
   const main = read('public/main.js'), css = read('public/styles.css');
   assert.match(main, /function mNow\(\) \{ var m = state\.mclock;/); assert.match(main, /function subClockOn\(\) \{ return isCin\(\) \|\| !!\(state\.mclock/);
-  assert.match(main, /\(state\.embed && !subClockOn\(\)\) \|\| hideOverlay\(\)/); assert.match(main, /var t = \(state\.embed \? subClock\(\) : video\.currentTime\) \+ o\.off/);
-  assert.match(main, /subRow\(\), fileRow\(\), timerRow\(\), syncRow, posRow,/); assert.ok(!/Use player's CC/.test(main), 'every server now gets the subtitle rows');
+  assert.match(main, /\(state\.embed && !subClockOn\(\)\) \|\| hideOverlay\(\)/); assert.match(main, /var t = \(state\.embed \? subClock\(\) : video\.currentTime\) \* \(o\.rate \|\| 1\) \+ o\.off/);
+  assert.match(main, /subRow\(\), fileRow\(\), timerRow\(\),/); assert.ok(!/Use player's CC/.test(main), 'every server now gets the subtitle rows');
   assert.match(main, /state\.mclock = null; state\.embed = true;/); assert.match(main, /state\.mclock = null; state\.embed = false;/);
   assert.match(main, /function paintCC\(\)/); assert.match(main, /o\.idx = it \? idx : -1; paintCC\(\);/);
-  assert.match(css, /\.ccon:after\{content:attr\(data-lang\)/);
+  assert.match(main, /label: 'Subtitle appearance'/);
+  assert.doesNotMatch(read('public/index.html'), /data-act="cc"/);
   assert.ok(!/ea_xpb|xplaybox/i.test(main + css), 'nothing named after XPlayBox, so no clash with the XPlayBox project');
   assert.match(main, /\['ea_ui', 'Look', 'classic',/, 'the Look setting is unchanged');
 });

@@ -1,0 +1,87 @@
+@font-face {
+  font-family: "Geist TV";
+  src: url("fonts/Geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --bg: #08090b; --bg2: #121316; --card: #202126; --text: #f8f8f8;
+  --muted: #b3b4ba; --glow: #f0f0f2; --bar: 0rem; --nav: 6.1rem; --cw: 11.35rem;
+}
+.cinema-tv { font-family: "Geist TV", "Segoe UI", Arial, sans-serif; background: #08090b; color: #f8f8f8; }
+.cinema-tv #app { background-color: #08090b; }
+.cinema-tv .view, .cinema-tv #detail, .cinema-tv .track, .cinema-tv #dScroll { scroll-behavior: auto; animation: none; }
+.cinema-tv .brand { display: flex; align-items: center; width: 8.5rem; height: 2.7rem; flex: none; overflow: hidden; }
+.cinema-tv .wordmark { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
+.cinema-tv .focused { outline: .15rem solid #fff; outline-offset: .12rem; box-shadow: none; }
+.cinema-tv #viewHome { padding-top: 0; }
+.cinema-tv #hero { min-height: 25rem; height: 66vh; background: #08090b; }
+.cinema-tv #hero .spot-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: none; background: #101115 center 32% / cover no-repeat; opacity: 0; transition: opacity .62s ease-in-out; pointer-events: none; }
+.cinema-tv #hero .spot-layer[data-on] { opacity: 1; }
+.cinema-tv.lite #hero .spot-layer { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cinema-tv #hero .spot-layer { transition: none; } }
+.cinema-tv #heroShade {
+  background: linear-gradient(90deg,rgba(5,6,8,.89) 0%,rgba(5,6,8,.69) 23%,rgba(5,6,8,.26) 48%,transparent 73%),
+    linear-gradient(0deg,#08090b 0%,rgba(8,9,11,.68) 11%,rgba(8,9,11,.06) 38%,transparent 65%,rgba(0,0,0,.24) 100%);
+}
+.cinema-tv #heroBody { left: 3.35rem; bottom: 3.1rem; width: 53%; max-width: 49rem; transition: none; }
+.cinema-tv #heroTitle { max-width: 45rem; font: 760 4.55rem/.99 "Geist TV","Segoe UI",Arial,sans-serif; letter-spacing: -.064em; text-shadow: 0 1px 4px rgba(0,0,0,.28); padding: .08em 0; }
+.cinema-tv #heroTags:empty, .cinema-tv #heroMeta:empty, .cinema-tv #heroDesc:empty { display: none; }
+.cinema-tv #heroMeta { align-items: center; flex-wrap: wrap; gap: 0; font-size: 1rem; line-height: 1.4; font-weight: 580; color: #f1f1f2; margin: .5rem 0; }
+.cinema-tv #heroMeta > span + span:before { content: "·"; color: #aeb1b6; margin: 0 .55rem; }
+.cinema-tv #heroDesc { max-width: 35rem; font-size: 1.07rem; line-height: 1.45; color: #dddfe1; margin: .4rem 0 1.12rem; -webkit-line-clamp: 2; }
+.cinema-tv .btn { border-radius: 2rem; min-height: 2.75rem; height: auto; padding: .63rem 1.35rem; color: #fff; background: #292b30; font-size: 1.04rem; font-weight: 620; }
+.cinema-tv #heroBtns { gap: .65rem; }
+.cinema-tv #heroInfo, .cinema-tv .harr {
+  border: 1px solid rgba(255,255,255,.34); background: rgba(255,255,255,.075); color: #fff;
+  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.29);
+}
+.cinema-tv .btn.primary { background: #f6f7f8; color: #111214; }
+.cinema-tv .btn.focused { transform: none; }
+.cinema-tv .btn.primary.focused { color: #08090b; background: white; outline: .15rem solid #fff; outline-offset: .19rem; }
+.cinema-tv #heroDots { left: auto; right: 3.35rem; bottom: 3.93rem; gap: .32rem; }
+.cinema-tv #heroDots i { width: .32rem; height: .32rem; background: rgba(255,255,255,.44); }
+.cinema-tv #heroDots i.on { width: 1.25rem; background: white; }
+.cinema-tv #heroCount { display: none; }
+.cinema-tv #rows { margin-top: -.7rem; }
+.cinema-tv .row { margin-bottom: 1.15rem; }
+.cinema-tv .rowhead { padding: 0 3.35rem; }
+.cinema-tv .rowhead h3 { color: #f6f7f8; font-size: 1.52rem; font-weight: 640; letter-spacing: -.045em; }
+.cinema-tv .track { margin: 0; padding: .65rem 3.35rem .45rem; gap: .85rem; }
+.cinema-tv .poster { border-radius: .53rem; background-color: #222328; }
+.cinema-tv .card { outline: 0; box-shadow: none; transform: none; }
+.cinema-tv .card.focused { transform: scale(1.025); outline: 0; box-shadow: none; }
+.cinema-tv .card.focused .poster { box-shadow: 0 0 0 .15rem #fff; }
+.cinema-tv .card .ct { margin-top: .5rem; color: #cfd0d4; font-size: .96rem; font-weight: 530; line-height: 1.25; }
+.cinema-tv .card.focused .ct { color: #fff; }
+.cinema-tv .cont .card, .cinema-tv .wide-shelf .card { width: 17rem; }
+.cinema-tv .cont .poster, .cinema-tv .wide-shelf .poster { height: 9.56rem; }
+.cinema-tv .card .badge { border-radius: .28rem; background: rgba(5,6,8,.75); color: #f4f1e9; }
+.cinema-tv .card .badge.ep { height: auto; line-height: 1.55; font-size: .78rem; color: white; }
+.cinema-tv .pbar i { background: var(--remote-fill, #e85a16); }
+.cinema-tv .skel .poster, .cinema-tv .skel .ct { background: #222327; animation: none; }
+.cinema-tv .pagehead { padding-left: 3.35rem; padding-right: 3.35rem; }
+.cinema-tv .pagehead h2, .cinema-tv #dTitle { font-weight: 700; letter-spacing: -.045em; }
+.cinema-tv #dBg { filter: none; opacity: .75; background-position: right 25%; }
+.cinema-tv #dCover { border-radius: .55rem; }
+.cinema-tv #dScroll { padding: 2rem 3.35rem; }
+.cinema-tv #dShade { background: linear-gradient(90deg,rgba(8,9,11,.91),rgba(8,9,11,.62) 54%,rgba(8,9,11,.23)),linear-gradient(0deg,#08090b,transparent 65%); }
+.cinema-tv #embedSubs { unicode-bidi: plaintext; }
+.cinema-tv .setr b { color: #e0e0e4; }
+@media (prefers-reduced-motion: no-preference) {
+  .cinema-tv:not(.lite) .poster img { transition: opacity .14s ease-out; }
+  .cinema-tv:not(.lite) .card { transition: transform .13s ease-out; }
+  .cinema-tv:not(.lite) #heroBody { animation: popcorn-reveal .19s ease-out; }
+  @keyframes popcorn-reveal { from { opacity: .6; transform: translateY(.23rem); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-tv .card { transition: none; }
+}
+.cinema-tv.lite #heroInfo { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20,20,20,.86); }
+.cinema-tv .poster[data-art-missing] { background: linear-gradient(145deg,#1d2530,#141820 75%); }
+.cinema-tv .poster[data-art-missing]::before {
+  content: attr(data-title); position: absolute; left: .9rem; right: .9rem; bottom: 1rem;
+  color: #dedee1; font-size: 1.27rem; line-height: 1.1; font-weight: 650; letter-spacing: -.035em;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}

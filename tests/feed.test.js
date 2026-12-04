@@ -10,7 +10,8 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('Schedule tab is wired: button, view, icon, name, hook, feed.js loaded after main.js', () => {
   const html = read('public/index.html'), main = read('public/main.js'), start = read('public/start.js');
-  assert.match(html, /data-tab="schedule"/); assert.match(html, /id="viewSchedule"/); assert.match(html, /id="schDays"/);
+  assert.match(html, /data-tab="browse"/); assert.doesNotMatch(html, /data-tab="schedule"/);
+  assert.match(main, /\['schedule',\s*'[^']+',\s*'[^']+'\]/, 'Browse exposes the section'); assert.match(html, /id="viewSchedule"/); assert.match(html, /id="schDays"/);
   assert.match(main, /schedule: 'viewSchedule'/); assert.match(main, /schedule: 'cal'/); assert.match(main, /schedule: 'Schedule'/);
   assert.match(main, /t === 'schedule' && EA\.feed/);
   const list = (/var APP = \[([^\]]*)\]/.exec(start)[1].match(/'([^']+)'/g) || []).map(s => s.slice(1, -1));
@@ -34,6 +35,6 @@ test('library statuses, personalization and airing info exist in main.js', () =>
 
 test('playback guard: the recovery ladder and the visible failure panel are in place', () => {
   const main = read('public/main.js');
-  for (const s of ['function guardTick', 'function guardEscalate', 'function showPlayFail', 'function retryPlay', 'OK: try again', 'recoverMediaError', 'fallbackToProxy()', 'streamDead()']) assert.ok(main.includes(s), s);
-  assert.match(main, /state\.playFail && \(k === KEY\.ENTER/);
+  for (const s of ['function guardTick', 'function guardEscalate', 'function showPlayFail', 'function retryPlay', 'OK to retry', 'recoverMediaError', 'fallbackToProxy()', 'streamDead()']) assert.ok(main.includes(s), s);
+  assert.match(main, /state\.playFail && k === KEY\.ENTER/);
 });

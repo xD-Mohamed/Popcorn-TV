@@ -1,0 +1,141 @@
+/* Browse and Settings share the full TV edition's pearl, coral and ink palette. */
+.cinema-tv .catalogue-more { display: block; margin: 1.2rem auto 2.2rem; }
+.cinema-tv .catalogue-slot { overflow-anchor: none; }
+.cinema-tv #viewBrowse, .cinema-tv #viewSettings {
+  color: #f7f7fb;
+  background: #080a10;
+}
+.cinema-tv .library-wash {
+  position: absolute; left: 0; right: 0; top: 0; height: 36rem;
+  overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse at 76% 2%, #28263b, #10141e 44%, #080a10 76%);
+}
+.cinema-tv .library-wash img, .cinema-tv .settings-scene img,
+.cinema-tv .collection-tile > img {
+  display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+}
+.cinema-tv .library-wash img.art-ready { opacity: .36; object-position: 50% 26%; }
+.cinema-tv .library-wash:after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+  background: linear-gradient(0deg,#080a10 0%,rgba(8,10,16,.68) 45%,rgba(8,10,16,.24)),linear-gradient(90deg,#080a10,rgba(8,10,16,.15) 75%);
+}
+.cinema-tv #viewBrowse .pagehead, .cinema-tv #browseSections, .cinema-tv #genrePanel { position: relative; }
+.cinema-tv #viewBrowse .pagehead { padding: 7.2rem 3.5rem .8rem; }
+.cinema-tv #viewBrowse .pagehead h2, .cinema-tv .settings-copy h2 {
+  font-size: 3.55rem; font-weight: 720; line-height: 1; letter-spacing: -.043em; color: #f8f8fa;
+}
+.cinema-tv #browseSections, .cinema-tv #genrePanel { padding: .8rem 3.5rem 2rem; }
+.cinema-tv #browseSections .browse-group { margin: 0 0 1.55rem; }
+.cinema-tv #browseSections .browse-buttons { display: flex; flex-wrap: wrap; align-items: center; padding-top: .62rem; }
+.cinema-tv #browseSections .browse-buttons .browse-item { display: inline-flex; align-items: center; }
+.cinema-tv #browseSections h3 { font-size: 1.3rem; font-weight: 650; color: #ededf3; letter-spacing: -.018em; margin: 0; }
+.cinema-tv #browseSections .browse-collections h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.cinema-tv #browseSections .browse-collections .browse-buttons { flex-wrap: nowrap; padding: .15rem 0 .3rem; }
+.cinema-tv #browseSections .browse-buttons .collection-tile {
+  display: block; position: relative; flex: 1 1 0; min-width: 0; height: 14.15rem;
+  margin: 0 .8rem 0 0; padding: 0; overflow: hidden; border-radius: 1.05rem;
+  border: 1px solid rgba(214,226,247,.24); text-align: left; color: #fff;
+  background: linear-gradient(132deg,#674f75,#35324f 52%,#161b28);
+  box-shadow: 0 .65rem 1.15rem rgba(0,0,0,.2);
+}
+.cinema-tv #browseSections .browse-buttons .collection-tile:last-child { margin-right: 0; }
+.cinema-tv #browseSections .browse-buttons .collection-movies { background: linear-gradient(130deg,#5b4842,#382b39 55%,#211c29); }
+.cinema-tv #browseSections .browse-buttons .collection-tv { background: linear-gradient(130deg,#394e61,#233644 55%,#17212d); }
+.cinema-tv .collection-tile > img.art-ready { opacity: 1; object-position: 50% 32%; }
+.cinema-tv .collection-tile:after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none;
+  background: linear-gradient(0deg,rgba(5,7,13,.94),rgba(5,7,13,.75) 17%,rgba(5,7,13,.16) 57%,rgba(5,7,13,.03)),
+    linear-gradient(110deg,rgba(255,255,255,.05),transparent 35%); border-radius: inherit;
+  box-shadow: inset 0 1px rgba(255,255,255,.25);
+}
+.cinema-tv .collection-label { position: absolute; z-index: 1; bottom: 1.2rem; left: 1.35rem; right: 4.1rem; }
+.cinema-tv .collection-label strong { display: block; font-size: 2rem; font-weight: 700; line-height: 1.05; letter-spacing: -.035em; }
+.cinema-tv .collection-credit { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: .35rem; color: #e7e6eb; font-size: .94rem; font-weight: 500; }
+.cinema-tv .collection-credit:empty { display: none; }
+.cinema-tv .collection-arrow {
+  position: absolute; bottom: 1.25rem; right: 1.25rem; z-index: 1; display: flex; align-items: center; justify-content: center;
+  width: 2.15rem; height: 2.15rem; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.46); color: #fafafa; background: rgba(15,15,15,.36);
+}
+.cinema-tv #browseSections .collection-arrow .ic { width: 1rem; height: 1rem; margin: 0; color: inherit; }
+.cinema-tv #browseSections .collection-tile.focused { outline: .17rem solid #f9f9fb; outline-offset: .15rem; }
+.cinema-tv #browseSections .collection-tile.focused .collection-arrow { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.82); color: white; }
+.cinema-tv #browseSections .genre-group .browse-item,
+.cinema-tv #browseSections .browse-links .browse-item,
+.cinema-tv #genrePanel #genreBack {
+  width: auto; min-width: 0; border: 1px solid rgba(255,255,255,.21); border-top-color: rgba(255,255,255,.38); border-radius: 2rem;
+  padding: .63rem 1.12rem; margin: 0 .5rem .44rem 0; line-height: 1.25; font-size: 1.04rem; font-weight: 560;
+  color: #f4f4f5; background: linear-gradient(167deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
+  box-shadow: inset 0 1px rgba(255,255,255,.055);
+}
+.cinema-tv #browseSections .browse-links .browse-item, .cinema-tv #genrePanel #genreBack { background: rgba(255,255,255,.055); }
+.cinema-tv #browseSections .browse-links .ic, .cinema-tv #genrePanel #genreBack .ic { color: #c8cddc; width: 1.05rem; height: 1.05rem; margin-right: .5rem; }
+.cinema-tv #browseSections .genre-group .focused, .cinema-tv #browseSections .browse-links .focused,
+.cinema-tv #genrePanel #genreBack.focused {
+  outline: .12rem solid #ff8976; outline-offset: .13rem; color: #14151a; background: #f5f5f8;
+}
+.cinema-tv #browseSections .browse-links .focused .ic { color: #151923; }
+.cinema-tv #genrePanel #genreBack { display: inline-flex; align-items: center; }
+.cinema-tv #genrePanel .cards { padding-top: 1.25rem; }
+.cinema-tv #genrePanel .card.focused .poster { box-shadow: 0 0 0 .16rem #ff765f; }
+.cinema-tv #genrePanel .card.focused .ct { color: #f9f9fa; }
+
+.cinema-tv #viewSettings { background: linear-gradient(115deg,#101520,#090b12 53%,#0e111a); }
+.cinema-tv .settings-intro {
+  position: fixed; left: 0; top: 5rem; bottom: 0; width: 43%; overflow: hidden; pointer-events: none;
+}
+.cinema-tv .settings-scene {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  background: radial-gradient(ellipse at 3% 35%,#333347,#202838 40%,#0b0d15 73%);
+}
+.cinema-tv .settings-scene img.art-ready { opacity: .84; object-position: 48% 38%; }
+.cinema-tv .settings-scene:after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  background: linear-gradient(0deg,#0a0c13 0%,rgba(9,11,18,.88) 22%,rgba(9,11,18,.48) 55%,rgba(9,11,18,.14) 80%),
+    linear-gradient(90deg,rgba(9,11,18,.05) 12%,rgba(9,11,18,.06) 45%,#0a0c13 100%);
+}
+.cinema-tv .settings-copy { position: absolute; left: 3.6rem; right: 3.6rem; bottom: 6rem; }
+.cinema-tv .settings-copy h2 { font-size: 3.9rem; }
+.cinema-tv #settingsContext { margin: 1.05rem 0 0; max-width: 28rem; min-height: 3.2rem; font-size: 1.23rem; line-height: 1.43; color: #e0e2eb; }
+.cinema-tv #viewSettings #setPanel {
+  position: relative; width: 58%; max-width: none; margin: 0 0 0 42%; padding: 7.4rem 3.5rem 5rem 2.1rem;
+}
+.cinema-tv #viewSettings #tvPreferences, .cinema-tv #viewSettings #tvAdvanced { max-width: none; }
+.cinema-tv .settings-block { margin-bottom: 1.85rem; }
+.cinema-tv #viewSettings #setPanel h3 { font-size: 1.48rem; font-weight: 640; line-height: 1.2; letter-spacing: -.025em; margin-bottom: .7rem; }
+.cinema-tv .settings-list {
+  border: 1px solid rgba(255,255,255,.17); border-top-color: rgba(255,255,255,.32); border-radius: 1.1rem;
+  background: linear-gradient(142deg,rgba(255,255,255,.13),rgba(255,255,255,.068) 56%,rgba(255,255,255,.035));
+  padding: .25rem .63rem; box-shadow: inset 0 1px rgba(255,255,255,.06),0 .5rem 1.5rem rgba(0,0,0,.18);
+}
+.cinema-tv #viewSettings .settings-list .setr, .cinema-tv #viewSettings #setAdvanced {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; height: 4.1rem; padding: 0 1rem;
+  color: #f4f4f8; background: transparent; border: 0; border-radius: .66rem; font-size: 1.17rem; font-weight: 570;
+}
+.cinema-tv #viewSettings .settings-list .setr + .setr, .cinema-tv #setLanguage + .setr {
+  border-top: 1px solid rgba(222,230,250,.1);
+}
+.cinema-tv .setting-label { display: flex; align-items: center; text-align: left; }
+.cinema-tv .setting-label i { display: flex; align-items: center; justify-content: center; margin-right: .85rem; color: #cbd0e0; }
+.cinema-tv .setting-label .ic { width: 1.18rem; height: 1.18rem; }
+.cinema-tv #viewSettings .setr b { font-size: 1.04rem; font-weight: 550; text-align: right; color: #d1d7e5; margin-left: .7rem; }
+.cinema-tv #viewSettings #setAdvanced {
+  border: 1px solid rgba(255,255,255,.22); border-radius: 1.1rem; background: rgba(255,255,255,.055); padding: 0 1.65rem;
+}
+.cinema-tv #viewSettings .setr.focused, .cinema-tv #viewSettings #setAdvanced.focused {
+  color: #12141b; background: #f0f1f7; outline: .15rem solid #ff765f; outline-offset: .12rem; transform: none;
+}
+.cinema-tv #viewSettings .setr.focused i, .cinema-tv #viewSettings .setr.focused b { color: #262935; }
+.cinema-tv #tvAdvanced { padding: 1.9rem 0 3rem; }
+.cinema-tv #tvAdvanced .hint, .cinema-tv #tvAdvanced #setUsing { color: #bcc3d2; line-height: 1.42; }
+.cinema-tv #tvAdvanced .msets:not(.settings-list) > .setr { color: #eceef6; background: #1b202d; border: 1px solid #353d50; border-radius: .7rem; }
+.cinema-tv #tvAdvanced .msets:not(.settings-list) > .setr.focused { color: #14161c; background: #f0f1f7; }
+@supports ((-webkit-backdrop-filter: blur(4px)) or (backdrop-filter: blur(4px))) {
+  .cinema-tv:not(.lite) .collection-tile.focused .collection-arrow { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+}
+@media (max-aspect-ratio: 5/4) {
+  .cinema-tv .settings-intro { position: relative; width: 100%; height: 22rem; top: 0; }
+  .cinema-tv .settings-copy { bottom: 1.4rem; }
+  .cinema-tv #viewSettings #setPanel { margin: 0; width: 100%; padding: 1.6rem 3.3rem 4rem; }
+  .cinema-tv #browseSections .browse-buttons .collection-tile { height: 11.8rem; }
+}

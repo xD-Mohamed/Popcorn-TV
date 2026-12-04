@@ -1,0 +1,82 @@
+.cinema-tv #detail { background: #101114; color: #faf9f7; }
+.cinema-tv #dScroll { padding: 0; }
+.cinema-tv #dHeroStage { position: relative; padding: 1.6rem 3.5rem 1.9rem; min-height: 25rem; }
+.cinema-tv #dBg { background-position: center 30%; opacity: 1; }
+.cinema-tv #dShade {
+  background: linear-gradient(90deg,rgba(12,13,16,.96),rgba(12,13,16,.86) 25%,rgba(12,13,16,.22) 65%,rgba(12,13,16,.22)),
+    linear-gradient(0deg,#101114,rgba(16,17,20,.80) 7%,transparent 48%);
+}
+.cinema-tv #detail[data-backdrop="no"] #dShade { background: linear-gradient(120deg,#1e2127,#13151a 62%,#1c1f24); }
+.cinema-tv #dBack, .cinema-tv #dTop { position: relative; }
+.cinema-tv #dBack { border-radius: 2rem; height: 2.6rem; padding: 0 1.1rem; font-size: 1rem; }
+.cinema-tv #dTop { flex-direction: row; justify-content: space-between; align-items: flex-end; margin: 2.2rem 0 0; }
+.cinema-tv #dInfo { width: 70%; max-width: 59rem; }
+.cinema-tv #dCover {
+  width: 8.7rem; height: 13.05rem; margin: 0 .6rem .2rem 2rem; object-fit: cover;
+  border-radius: .65rem; box-shadow: 0 .45rem 1.65rem rgba(0,0,0,.46);
+}
+.cinema-tv #dLogo { display: none; }
+.cinema-tv #dTitle { font-size: 3.7rem; font-weight: 740; letter-spacing: -.052em; line-height: 1.05; margin: 0 0 .8rem; }
+.cinema-tv #dMeta { margin-bottom: .35rem; font-size: 1.02rem; font-weight: 630; color: #eeefef; }
+.cinema-tv #dMeta span, .cinema-tv #dGenres .tag { background: none; border: 0; padding: 0; border-radius: 0; }
+.cinema-tv #dMeta .score, .cinema-tv #dGenres .air { color: #f2bbbb; }
+.cinema-tv #dGenres { margin-bottom: .7rem; color: #c6c7cb; font-size: .95rem; }
+.cinema-tv #dGenres .tag { color: inherit; font-weight: 500; }
+.cinema-tv #dDesc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; max-width: 51rem; font-size: 1.08rem; line-height: 1.45; color: #e2e2e4; margin: 0 0 1.25rem; }
+.cinema-tv #dBtns, .cinema-tv .detail-tools { display: flex; flex-wrap: wrap; align-items: center; }
+.cinema-tv #detail .btn {
+  background: rgba(33,34,38,.78); border: 1px solid rgba(255,255,255,.32);
+  border-radius: 3rem; color: #f9f9f8; font-size: 1.06rem; height: 2.9rem; padding: 0 1.05rem;
+}
+.cinema-tv #dBtns .btn, .cinema-tv .detail-tools .btn { margin: .15rem .5rem .15rem 0; }
+.cinema-tv #detail .btn.primary { color: #191a1d; background: #f4f2ef; border-color: #f4f2ef; }
+.cinema-tv #detail .btn.focused, .cinema-tv #detail .chip.focused {
+  color: #171719; background: #ffccc1; border-color: #ffccc1; transform: none; box-shadow: 0 0 0 .09rem #161719,0 0 0 .22rem white;
+}
+.cinema-tv #dContent { padding: .1rem 3.5rem 4rem; }
+.cinema-tv #dOptions { padding: 1rem 0 1.35rem; }
+.cinema-tv #dFullDesc { max-width: 65rem; line-height: 1.5; margin-top: 1rem; }
+.cinema-tv .episode-head { display: flex; flex-wrap: wrap; align-items: center; margin: .45rem 0 .8rem; }
+.cinema-tv .episode-head .sec { font-size: 1.85rem; letter-spacing: -.035em; margin: 0 .9rem 0 0; }
+.cinema-tv #dEpisodeCount { color: #b9bbc1; font-size: .98rem; }
+.cinema-tv .episode-filters { margin-left: auto; }
+.cinema-tv .episode-filters .btn { font-size: .96rem; height: 2.5rem; margin-left: .4rem; }
+.cinema-tv #detail[data-kind="movie"] #dEpisodes { display: none; }
+.cinema-tv #dRanges { display: flex; flex-wrap: wrap; padding: .3rem 0 .75rem; }
+.cinema-tv #dRanges .chip { margin: 0 .4rem .45rem 0; padding: .5rem .95rem; color: #e7e7e8; background: #24252a; border: 1px solid transparent; }
+.cinema-tv #dRanges .chip.on { border-color: #eeaaa0; }
+.cinema-tv #dEps { display: flex; flex-wrap: wrap; padding: 0; gap: 0; }
+.cinema-tv #dEps .ep {
+  display: flex; align-items: center; position: relative; width: 49%; margin: .25rem 1% .25rem 0;
+  min-width: 0; height: 4.65rem; line-height: 1.25; padding: .5rem .9rem .5rem .55rem;
+  background: #1d1e23; border: 1px solid #313238; border-radius: .55rem; text-align: left; color: #f3f2f1;
+  font-size: 1.05rem; overflow: hidden;
+}
+.cinema-tv #detail[data-kind="anime"] #dEps .ep { width: 24%; height: 3.4rem; padding-left: 1rem; }
+.cinema-tv #dEps .ep.cur { border-color: #b88179; background: #282326; }
+.cinema-tv #dEps .ep.focused { color: #fff; background: #333239; border-color: white; box-shadow: 0 0 0 .12rem white; transform: none; }
+.cinema-tv #dEps .ep:disabled { color: #a4a5ab; cursor: default; }
+.cinema-tv #dEps .ep .pbar { position: absolute; left: 0; right: 0; bottom: 0; height: .18rem; }
+.cinema-tv #dEps .ep .pbar i { background: #f3a095; }
+.cinema-tv .episode-body { min-width: 0; flex: 1; }
+.cinema-tv .episode-body b, .cinema-tv .episode-body small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cinema-tv .episode-body small { color: #bfc0c6; margin-top: .15rem; font-weight: 460; font-size: .85rem; }
+.cinema-tv .episode-art { flex: none; width: 6.4rem; height: 3.6rem; overflow: hidden; position: relative; margin-right: .85rem; border-radius: .3rem; background: #2b2c33; }
+.cinema-tv .episode-art img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+.cinema-tv .episode-art span { display: flex; height: 100%; align-items: center; justify-content: center; color: #d6d4d5; font-weight: 550; }
+.cinema-tv .episode-indicator { flex: none; margin-left: .55rem; font-size: .85rem; color: #e9afa6; }
+.cinema-tv #dCast { margin: 1.5rem 0; max-width: 100%; }
+.cinema-tv #dCast .cast-row { display: block; white-space: normal; }
+.cinema-tv #dCast .cast-p { display: inline; width: auto; margin: 0; text-align: left; }
+.cinema-tv #dCast .cast-p i { display: none; }
+.cinema-tv #dCast .cast-p b { display: inline; font-weight: 450; font-size: .98rem; color: #c5c6cc; }
+.cinema-tv #dCast .cast-p + .cast-p::before { content: " · "; color: #888b93; }
+@media (max-width: 760px) {
+  .cinema-tv #dHeroStage, .cinema-tv #dContent { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .cinema-tv #dTitle { font-size: 2.6rem; }
+  .cinema-tv #dCover { width: 5rem; height: 7.5rem; margin-left: .5rem; }
+  .cinema-tv #dInfo { width: 80%; }
+  .cinema-tv #dEps .ep { width: 100%; }
+  .cinema-tv #detail[data-kind="anime"] #dEps .ep { width: 49%; }
+}
+#dBackdropImage { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }

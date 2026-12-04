@@ -1,0 +1,26 @@
+#viewSearch .pagehead h2 {
+  flex-basis: 100%;
+}
+
+#viewSearch #searchInput {
+  box-sizing: border-box;
+}
+
+#viewSearch #typeChips {
+  margin-bottom: 0;
+}
+
+#viewSearch #chips {
+  margin-top: 0;
+}
+
+#searchGrid .search-meta {
+  margin-top: .28rem;
+  color: #a9afbb;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+
+#searchGrid .card.focused .search-meta {
+  color: #fff;
+}

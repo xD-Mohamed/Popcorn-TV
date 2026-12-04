@@ -61,9 +61,12 @@ test('skip is allowed after 20 s by default, never later than the ad is long', (
   assert.strictEqual(S.skipAfter({}, 12), 11);
 });
 
-test('wired in: loaded by start.js, play() wrapped, nothing can open a link', () => {
+test('the TV launcher and player skip all app advertising; standalone legacy code cannot open a link', () => {
   const main = read('public/main.js'), sp = read('public/sponsor.js');
-  assert.match(main, /EA\.sponsor\.wants\(a\)/);
+  const app = read('public/start.js').match(/var APP = \[([^\]]*)\]/)[1];
+  assert.doesNotMatch(app, /sponsor\.js/);
+  assert.doesNotMatch(main, /EA\.sponsor\b|Loading ad|\.preroll\(/);
+  assert.doesNotMatch(read('public/index.html'), /adframe\.html|vastrelay\.html/);
   assert.ok(!/window\.open|location\.href|<a /.test(sp.replace(/\/\/.*$/gm, '')), 'nothing in the ads can open a page (the support QR is scanned on the phone)');
   assert.ok(!/createElement\('script'\)/.test(sp), 'the app itself never injects a script (a network banner runs only inside a sandboxed frame)');
 });
@@ -92,10 +95,10 @@ test('ad page frame: never shares the app\'s origin', () => {
   assert.ok(!/n6wxm|nap5k|bauval|vignette/.test(idx) && !/n6wxm|nap5k|bauval|vignette/.test(fs.readFileSync(path.join(root, 'public/main.js'), 'utf8')), 'ad network tags never run inside the app page');
 });
 
-test('Support the app: Settings button, QR for the phone, link comes from sponsor.json, nothing opens by itself', () => {
+test('TV settings have no sponsor actions; the standalone legacy QR uses an HTTPS address', () => {
   const idx = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'), main = fs.readFileSync(path.join(root, 'public/main.js'), 'utf8'), sp = fs.readFileSync(path.join(root, 'public/sponsor.js'), 'utf8');
-  assert.match(idx, /id="setSupportBtn"/);
-  assert.match(main, /setSupportBtn[^\n]*EA\.sponsor\.support\(\)/);
+  assert.doesNotMatch(idx, /setSupportBtn|setAdChk/);
+  assert.doesNotMatch(main, /setSupportBtn|setAdChk/);
   assert.match(sp, /EA\.qr\(\$\('smQr'\), u\)/);
   assert.match(sp, /it is an ad/);
   const cfg = JSON.parse(fs.readFileSync(path.join(root, 'sponsor.json'), 'utf8'));

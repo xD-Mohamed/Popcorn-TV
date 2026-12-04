@@ -2,14 +2,15 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
         id="http://yourdomain/Aniultimatium"
-        version="2.19.0"
+        version="2.20.4"
         viewmodes="maximized">
   <tizen:application id="oXabc12345.EnglishAnime" package="oXabc12345" required_version="2.3"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
   <icon src="icon.png"/>
-  <name>Aniultimatium</name>
+  <name>Popcorn</name>
   <tizen:profile name="tv"/>
+  <tizen:metadata key="http://samsung.com/tv/metadata/use.conformant" value="floating"/>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
