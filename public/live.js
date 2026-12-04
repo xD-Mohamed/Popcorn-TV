@@ -1025,7 +1025,7 @@
   }
   function renderEmpty() {
     var b = $('liveEmpty'); b.innerHTML = '';
-    var c = el('div', 'emptybox'); c.innerHTML = '<div class="eicon">' + EA.ic('live') + '</div><h2>Live TV</h2><p>A fast, remote-friendly TV guide for your own IPTV playlist. ' + (window.EA_LITE ? 'AniUltimatium Lite does not provide channels: add your provider’s playlist.' : 'Aniultimatium does not provide channels: add your provider’s playlist, or try free public channels.') + '</p>';
+    var c = el('div', 'emptybox'); c.innerHTML = '<div class="eicon">' + EA.ic('live') + '</div><h2>Live TV</h2><p>A fast, remote-friendly TV guide for your own IPTV playlist. ' + (window.EA_LITE ? 'AniUltimatium Lite does not provide channels: add your provider’s playlist.' : 'Popcorn does not provide channels: add your provider’s playlist, or try free public channels.') + '</p>';
     var r = el('div', 'erow2');
     [['go-pair', 'Add with phone', 'primary'], ['go-xtream', 'Xtream login', ''], ['go-m3u', 'M3U link', ''], ['go-free', 'Free channels', '']].filter(function (o) { return !(window.EA_LITE && o[0] === 'go-free'); }).forEach(function (o) { var x = mkBtn(o[1], o[0].replace('go-', 'go-'), o[2]); x.__live = { act: o[0] }; r.appendChild(x); });
     c.appendChild(r); b.appendChild(c);

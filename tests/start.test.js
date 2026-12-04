@@ -29,11 +29,11 @@ test('per-profile keys are keys the app really uses; main.js maps them and clear
   assert.match(main, /ui-modern/);
 });
 
-test('release files use the aniultimatium.* names everywhere', () => {
-  const files = ['tools/build_wgt.py', 'tools/build_apk.py', '.github/workflows/release.yml', '.gitignore', 'README.md', 'docs/ANDROID.md', 'public/about.html', 'RELEASE_NOTES.md'];
-  files.forEach(f => assert.ok(!/\bapp\.(wgt|apk)\b/.test(read(f)), f + ' still mentions app.wgt / app.apk'));
-  assert.match(read('README.md'), /1881056/);
-  assert.ok(!/adb install/.test(read('README.md') + read('docs/ANDROID.md')));
+test('Samsung release ships the named WGT and its bundled HLS player', () => {
+  assert.match(read('.github/workflows/release.yml'), /files: Popcorn\.wgt/);
+  assert.match(read('README.md'), /xD-Mohamed\/Popcorn-TV\/releases/);
+  assert.match(read('public/index.html'), /<script async src="hls\.min\.js">/);
+  assert.ok(fs.existsSync(path.join(root, 'public/hls.min.js')));
 });
 
 test('profiles can be added and removed: Manage profiles on the picker, Remove a profile in Settings, data goes with it', () => {

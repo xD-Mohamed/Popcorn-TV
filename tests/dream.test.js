@@ -45,11 +45,7 @@ test('wiring: tab, view, section toggle, script order, compat list; not in Lite'
   assert.equal(catOn('dream'), false, 'Lite cannot select the external player');
 });
 
-test('the Android app lets exactly flystream.net replace the app page, and Back goes back through it to the app; everything else is still refused', () => {
-  const java = read('android/app/src/main/java/com/aniultimatium/tv/MainActivity.java');
-  assert.match(java, /isPlayerPage\(request\.getUrl\(\)\) \|\| isDreamPage\(request\.getUrl\(\)\)\) return false;/); assert.match(java, /notifyPopup\("redirect"\)/);
-  assert.match(java, /"https"\.equals\(u\.getScheme\(\)\) && h != null && \(h\.equals\("flystream\.net"\) \|\| h\.endsWith\("\.flystream\.net"\)\)/);
-  assert.match(java, /if \(onDreamPage\(\)\) \{ if \(web\.canGoBack\(\)\) web\.goBack\(\); else web\.loadUrl\(START_URL/);
+test('the Samsung manifest permits opening the external DreamStream page', () => {
   const cfg = read('public/config.xml'); assert.ok(cfg.includes('<tizen:allow-navigation>*</tizen:allow-navigation>'), 'Samsung: the app may navigate to the site'); assert.ok(!/application\.launch/.test(cfg), 'no new privilege that could stop an install');
 });
 

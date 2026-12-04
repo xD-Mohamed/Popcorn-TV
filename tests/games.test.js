@@ -31,7 +31,6 @@ test('Gamehub in the app: card + full-screen frame with gamepad/autoplay/fullscr
   assert.match(main, /if \(state\.view === 'game'\) \{ gameBack\(\); return; \}/, 'Back pauses, Back again leaves');
   assert.match(main, /if \(now - \(state\.gameBackAt \|\| 0\) < 2500\) \{ state\.gameBackAt = 0; closeGame\(\); return; \}/);
   assert.match(read('tools/build_wgt.py'), /WEB_ONLY_DIRS = \{"omnirift", "classicube"\}/);
-  assert.match(read('tools/build_apk.py'), /not os\.path\.isfile\(os\.path\.join\(pub, f\)\)/, 'the APK only takes top-level files');
 });
 
 test('TVs open the game in its own TV mode (lighter graphics, remote controls)', () => {

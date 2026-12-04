@@ -53,6 +53,7 @@ def smoke(page, server):
     assert page.evaluate("EA.state.view==='list' && EA.state.focusEl.__anime.id===feature.id")
 
     page.evaluate("EA.openDetail(show)")
+    page.locator("#dBrowseEpisodes").click()
     page.locator("#dSeasonToggle").click()
     page.locator("#dRanges").get_by_text("Season 2 · 62 episodes", exact=True).click()
     page.locator("#dRangeToggle").click()
@@ -65,6 +66,8 @@ def smoke(page, server):
     page.keyboard.press("Escape")
     assert page.evaluate("EA.state.tvSeason===1 && EA.state.epRange===1 && EA.state.focusEl.__anime.id===pair.id")
     assert page.locator("#dEps .ep").first.evaluate("e=>e.__ep") == 2051
+    page.keyboard.press("Escape")
+    assert page.evaluate("EA.state.focusEl.id") == "dBrowseEpisodes"
     page.keyboard.press("Escape")
     print("Movie and series relevance, deduplication, Next/Back, focus restoration and cycle unwinding passed")
 

@@ -119,7 +119,7 @@ test('video ad relay: web-only page that fetches only the tag from sponsor.json 
   assert.match(r, /if \(!allowed\[d\.url\]\) \{ reply\(\{ ok: false/);
   assert.match(r, /credentials: 'omit'/, 'the ad server answers with "*", which browsers refuse together with cookies');
   assert.ok(!/=>|`|\blet |\bconst /.test(r), 'plain ES5 for Tizen 4');
-  for (const f of ['tools/build_wgt.py', 'tools/build_apk.py']) assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /vastrelay\.html/, f + ' keeps it out of the app package');
+  assert.match(fs.readFileSync(path.join(root, 'tools/build_wgt.py'), 'utf8'), /vastrelay\.html/, 'the Samsung package excludes the web relay');
   const cfg = JSON.parse(fs.readFileSync(path.join(root, 'sponsor.json'), 'utf8'));
   assert.ok(S.httpsUrl(cfg.vast.relay));
   const sp = fs.readFileSync(path.join(root, 'public/sponsor.js'), 'utf8');

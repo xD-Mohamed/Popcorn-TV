@@ -91,7 +91,8 @@
     if (!f) return;
     f.ctx.root.removeEventListener('scroll', f.schedule); window.removeEventListener('resize', f.schedule);
     if (f.raf) cancelAnimationFrame(f.raf);
-    f.slots.forEach(function (s) { if (s.row) f.ctx.discard(s.row); });
+    if (f.measure) f.measure.disconnect();
+    f.slots.forEach(function (s) { if (s.row || s.draft) f.ctx.discard(s.row || s.draft); });
     if (f.host.parentNode) f.host.parentNode.removeChild(f.host);
   }
   function start(ctx) {
@@ -100,24 +101,42 @@
     host.className = 'catalogue-tail'; more.className = 'btn focusable catalogue-more'; more.textContent = 'More titles';
     host.appendChild(more); ctx.box.appendChild(host);
     var f = active = { ctx: ctx, host: host, slots: [], seen: Object.create(null), center: -1, seed: 0, index: 0, busy: false, raf: 0, retry: false };
+    if (window.ResizeObserver) f.measure = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var s = f.slots[entry.target.__shelfIndex];
+        if (s && s.row && entry.contentRect.height > 0) s.height = entry.contentRect.height;
+      });
+    });
     var initial = ctx.box.querySelectorAll('.card'), modes = ctx.modes, date = new Date(), hidden = ctx.hidden || {};
     for (var i = 0; i < initial.length; i++) if (initial[i].__anime) f.seen[ctx.key(initial[i].__anime)] = true;
-    function mount(i) {
-      var s = f.slots[i]; if (!s || s.row) return;
+    function prepare(i) {
+      var s = f.slots[i]; if (!s || s.row) return true;
       var wide = ctx.mixed && s.mode !== 'anime';
-      s.row = ctx.row(s.title, s.items, wide);
-      s.el.style.height = ''; s.el.appendChild(s.row);
-      if (s.left) s.row.querySelector('.track').scrollLeft = s.left;
+      if (!s.draft) { s.draft = ctx.row(s.title, [], wide); s.track = s.draft.querySelector('.track'); }
+      var deadline = performance.now() + 3, count = 0;
+      while (s.track.children.length < s.items.length && count++ < 8) {
+        s.track.appendChild(ctx.card(s.items[s.track.children.length], wide));
+        if (performance.now() >= deadline) break;
+      }
+      if (s.track.children.length < s.items.length) return false;
+      s.row = s.draft; s.draft = null; s.el.style.height = ''; s.el.appendChild(s.row);
+      if (f.measure) f.measure.observe(s.el);
+      if (s.left) s.track.scrollLeft = s.left;
+      return true;
     }
-    function windowAt(i) {
-      f.center = i;
+    function trim(i) {
+      var evict = [], focus = ctx.focus(), returning = ctx.returnFocus();
       f.slots.forEach(function (s, j) {
-        if (Math.abs(j - i) <= 2) { mount(j); return; }
-        if (!s.row || s.el.contains(ctx.focus()) || s.el.contains(ctx.returnFocus())) return;
-        var height = s.el.offsetHeight;
-        if (!height) return;
-        s.left = s.row.querySelector('.track').scrollLeft;
-        s.el.style.height = height + 'px'; ctx.discard(s.row); s.el.removeChild(s.row); s.row = null;
+        if (Math.abs(j - i) <= 2) return;
+        if (s.draft) { ctx.discard(s.draft); s.draft = s.track = null; }
+        if (!s.row || s.el.contains(focus) || s.el.contains(returning)) return;
+        var h = f.measure && s.height || s.el.offsetHeight;
+        if (h) evict.push({ s: s, h: h, left: s.track.scrollLeft });
+      });
+      evict.forEach(function (entry) {
+        var s = entry.s; s.left = entry.left; s.el.style.height = entry.h + 'px';
+        if (f.measure) f.measure.unobserve(s.el);
+        ctx.discard(s.row); s.el.removeChild(s.row); s.row = s.track = null;
       });
     }
     function append(title, items, mode, limit) {
@@ -135,7 +154,6 @@
       slot.className = 'catalogue-slot'; slot.__shelfIndex = index;
       slot.style.cssText = 'display:flex;flex-direction:column;height:' + (ctx.mixed && mode !== 'anime' ? '17' : '25') + 'rem';
       host.insertBefore(slot, more); f.slots.push({ el: slot, title: title, items: fresh, mode: mode, row: null, left: 0 });
-      if (index <= Math.max(0, f.center) + 2) mount(index);
       return true;
     }
     function next() {
@@ -155,10 +173,8 @@
         f.busy = false; f.retry = failed;
         more.textContent = failed ? 'Retry more titles' : 'More titles';
         if (end) more.style.display = 'none';
-        if (count && f.slots.length > from && (ctx.focus() === more || (manual && !ctx.focus()))) {
-          windowAt(from); ctx.select(f.slots[from].row.querySelector('.card'));
-        }
-        if (!failed && !end && ctx.focus() === more) f.schedule();
+        if (count && f.slots.length > from && ctx.focus() === more) deferMove(more, from, 0);
+        if (!failed && !end && f.slots.length > from) f.schedule();
       }
       if (count || !modes.length) { finish(false, !modes.length && f.seed === ctx.seed.length); return; }
       more.textContent = 'Loading more titles…';
@@ -171,9 +187,7 @@
             jobs.push(fetchShelf(d, ctx.anime).then(function (items) {
               if (active !== f) return;
               var at = f.slots.length;
-              if (append(d.title, items, d.mode, 16) && ctx.visible() && ctx.focus() === more) {
-                windowAt(at); ctx.select(f.slots[at].row.querySelector('.card'));
-              }
+              if (append(d.title, items, d.mode, 16) && ctx.visible() && ctx.focus() === more && !f.pending) deferMove(more, at, 0);
             }, function () { errors++; }));
           }(q));
         }
@@ -188,39 +202,92 @@
       }
       batch(0);
     }
+    function slotOf(e) {
+      var row = e && e.parentNode && e.parentNode.parentNode, slot = row && row.parentNode;
+      return slot && slot.parentNode === host && slot.__shelfIndex !== undefined ? slot.__shelfIndex : -1;
+    }
+    function xCenter(e) { var r = e.getBoundingClientRect(); return r.width ? r.left + r.width / 2 : NaN; }
+    function nearest(track, x) {
+      var cards = track.children, lo = 0, hi = cards.length - 1, bad = false;
+      if (hi < 0) return null;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1, px = xCenter(cards[mid]);
+        if (isNaN(px)) { bad = true; break; }
+        if (px < x) lo = mid + 1; else hi = mid;
+      }
+      var right = xCenter(cards[lo]), left = lo ? xCenter(cards[lo - 1]) : -Infinity;
+      if (!bad && !isNaN(right) && !isNaN(left)) return lo && x - left <= right - x ? cards[lo - 1] : cards[lo];
+      var target = null, best = Infinity;
+      for (var j = 0; j < cards.length; j++) {
+        var d = Math.abs(xCenter(cards[j]) - x); if (d < best) { best = d; target = cards[j]; }
+      }
+      return target;
+    }
+    function deferMove(from, at, x) {
+      f.pending = { from: from, at: at, x: x, delta: from === more ? 1 : f.direction }; f.schedule();
+    }
+    function step(from, at, x) {
+      var s = f.slots[at];
+      if (s && s.row) { var target = nearest(s.track, x); if (target) ctx.select(target); }
+      else if (s) deferMove(from, at, x);
+      else if (more.offsetParent) ctx.select(more);
+      return true;
+    }
     function tick() {
-      f.raf = 0; if (active !== f || !ctx.visible() || !host.parentNode) return;
+      f.raf = 0; if (active !== f || !ctx.visible() || !host.parentNode) { f.pending = null; return; }
+      var intent = f.pending;
+      if (intent && ctx.focus() !== intent.from) f.pending = intent = null;
+      if (intent) {
+        if (f.center !== intent.at) { f.center = intent.at; trim(intent.at); }
+        if (!prepare(intent.at)) { f.schedule(); return; }
+        f.pending = null; step(intent.from, intent.at, intent.x);
+        f.schedule(); return;
+      }
       var rootRect = ctx.root.getBoundingClientRect(), mid = rootRect.top + rootRect.height / 2;
       var lo = 0, hi = f.slots.length - 1;
       while (lo < hi) { var m = (lo + hi) >> 1; if (f.slots[m].el.getBoundingClientRect().bottom < mid) lo = m + 1; else hi = m; }
-      if (lo !== f.center) windowAt(lo);
-      if (more.offsetParent && more.getBoundingClientRect().top < rootRect.bottom + rootRect.height * 1.2) grow(false);
+      var at = slotOf(ctx.focus()), center = at >= 0 && Math.abs(lo - at) <= 2 ? at : lo;
+      var nearEnd = f.slots.length - center <= 4 || (more.offsetParent && more.getBoundingClientRect().top < rootRect.bottom + rootRect.height * 1.2);
+      if (center !== f.center) { f.center = center; trim(center); }
+      var dir = f.direction || 1, order = [center, center + dir, center - dir, center + 2 * dir, center - 2 * dir];
+      for (var j = 0; j < order.length; j++) {
+        var s = f.slots[order[j]];
+        if (s && !s.row) { prepare(order[j]); f.schedule(); break; }
+      }
+      if (nearEnd) grow(false);
     }
     f.schedule = function () { if (!f.raf) f.raf = requestAnimationFrame(tick); };
     f.focused = function (e) {
+      if (f.pending && f.pending.from !== e) f.pending = null;
       if (!ctx.visible()) return;
-      var slot = e.parentNode && e.parentNode.parentNode && e.parentNode.parentNode.parentNode;
-      if (slot && slot.__shelfIndex !== undefined && slot.parentNode === host) {
-        if (slot.__shelfIndex !== f.center) windowAt(slot.__shelfIndex);
-        if (slot.__shelfIndex >= f.slots.length - 4) grow(false);
-      } else if (e === more) grow(false);
+      var at = slotOf(e);
+      if (at !== f.lastFocus || e === more) { f.lastFocus = at; f.schedule(); }
     };
     f.move = function (e, dir) {
-      if ((dir !== 'up' && dir !== 'down') || !ctx.visible()) return false;
-      var slot = e.parentNode && e.parentNode.parentNode && e.parentNode.parentNode.parentNode;
-      if (!slot || slot.__shelfIndex === undefined || slot.parentNode !== host) return false;
-      var at = slot.__shelfIndex + (dir === 'down' ? 1 : -1);
-      if (at < 0) return false;
-      if (at === f.slots.length) { if (more.offsetParent) ctx.select(more); return true; }
-      mount(at);
-      var cards = f.slots[at].row.querySelectorAll('.card'), rect = e.getBoundingClientRect();
-      var x = rect.left + rect.width / 2, distance = Infinity, target = null;
-      for (var j = 0; j < cards.length; j++) {
-        var box = cards[j].getBoundingClientRect(), dx = Math.abs(box.left + box.width / 2 - x);
-        if (dx < distance) { distance = dx; target = cards[j]; }
+      if (!ctx.visible()) return false;
+      if (dir !== 'up' && dir !== 'down') { f.pending = null; return false; }
+      var delta = dir === 'up' ? -1 : 1;
+      if (f.pending) {
+        if (f.pending.from === e && f.pending.delta === delta) return true;
+        f.pending = null;
       }
-      if (target) ctx.select(target);
-      return true;
+      var track = e.parentNode;
+      if (!track || !track.classList.contains('track') || !ctx.box.contains(track)) return false;
+      var at = slotOf(e), x = xCenter(e); f.direction = delta;
+      if (at >= 0 && at + delta >= 0) return step(e, at + delta, x);
+      // The hero and navigation stay on the general route. Adjacent catalogue tracks need no page-wide hit test.
+      var tracks = ctx.box.getElementsByClassName('track'), previous = null, found = false;
+      for (var j = 0; j < tracks.length; j++) {
+        var t = tracks[j];
+        if (host.contains(t)) break;
+        if (!t.children.length) continue;
+        if (t === track) { if (delta < 0) break; found = true; }
+        else if (found) { var next = nearest(t, x); if (next) { ctx.select(next); return true; } }
+        else previous = t;
+      }
+      if (delta > 0 && found) return step(e, 0, x);
+      if (delta < 0 && previous) { var p = nearest(previous, x); if (p) { ctx.select(p); return true; } }
+      return false;
     };
     more.__moreShelves = function () { grow(true); };
     ctx.root.addEventListener('scroll', f.schedule); window.addEventListener('resize', f.schedule);

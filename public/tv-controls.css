@@ -10,6 +10,7 @@
 #player[data-embed] #embedFrame { pointer-events: none; }
 #player[data-provider-focus] #embedFrame { pointer-events: auto; }
 #player[data-host-controls="0"] #phud .pbottom { visibility: hidden; }
+.cinema-tv #player[data-embed][data-host-controls="1"]:not([data-provider-focus]) #skipBtn.show { display: inline-flex; }
 .cinema-tv #player #phud {
   background: rgba(0,0,0,.27);
   transition: opacity .24s ease-out;

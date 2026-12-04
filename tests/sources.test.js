@@ -199,15 +199,10 @@ test('TV player page: frames only safe https addresses, a remote-driven pointer 
   assert.strictEqual(runPlayer(enc(Array.from({ length: 60 }, (_, n) => ['c' + n, 'https://p.example/' + n]), 0)).doc.body.children.filter(c => c.tag === 'iframe').length, 1);
 });
 
-test('TV hand-over: the app opens the hosted player page, remembers the match and reopens it on return; the Android shell lets only that page replace the app', () => {
-  const s = read('public/sports.js'), java = read('android/app/src/main/java/com/aniultimatium/tv/MainActivity.java');
+test('TV hand-over: the app opens the hosted player page, remembers the match and reopens it on return', () => {
+  const s = read('public/sports.js');
   assert.match(s, /if \(onFile\(root\.location\.protocol\) && !S\.noPage\) \{ openPage\(ev, i, url\); return; \}/); assert.match(s, /store\.set\('ea_sp_ret', \{ id: ev\.id, src: prefs\.src\(\), at: Date\.now\(\) \}\)/);
   assert.match(s, /root\.location\.href = playerPage\(EA\.apiBase\(\), list\.slice\(0, 40\), start,/); assert.match(s, /root\.addEventListener\('pageshow'/); assert.match(s, /S\.reopen = String\(ret\.id\)/); assert.match(s, /if \(hit && state\.view === 'sports'\) openSheet\(hit\)/);
-  assert.match(java, /PLAYER_HOST = "aniultimatium\.advaithavinash404\.workers\.dev"/); assert.match(java, /if \(isPlayerPage\(request\.getUrl\(\)\)( \|\| isDreamPage\(request\.getUrl\(\)\))?\) return false;/);
-  assert.match(java, /"https"\.equals\(u\.getScheme\(\)\) && PLAYER_HOST\.equals\(u\.getHost\(\)\) && u\.getPath\(\) != null && u\.getPath\(\)\.startsWith\("\/player"\)/);
-  assert.match(java, /if \(onPlayerPage\(\) && web\.canGoBack\(\)\) web\.goBack\(\);/);
-  assert.match(java, /@JavascriptInterface public boolean tap\(final float x, final float y\)/); assert.match(java, /!onPlayerPage\(\) \|\| x < 0/, 'taps only while the player page is shown'); assert.match(java, /MotionEvent\.ACTION_DOWN[\s\S]*ACTION_UP/);
-  assert.match(java, /if \(mapped == 0 && onPlayerPage\(\)\) mapped = padKey\(e\.getKeyCode\(\)\);/); assert.match(java, /KEYCODE_DPAD_CENTER[\s\S]{0,120}return 13/); assert.match(java, /notifyPopup\("redirect"\)/, 'every other page is still refused');
   assert.match(read('tools/build_wgt.py'), /"player\.html"/); assert.ok(read('public/config.xml').includes('<tizen:allow-navigation>*</tizen:allow-navigation>'), 'the Samsung app may open the https page');
 });
 
@@ -226,13 +221,7 @@ test('league filter: leagues are listed with popular ones first, the filter appl
   const s = read('public/sports.js'); assert.match(s, /id=\"spLeagues\"/); assert.match(s, /case 'lg':/); assert.match(s, /case 'lgmore': openLeagues\(\)/); assert.match(s, /More leagues/);
 });
 
-test('Android shell blocks the pop-under / ad networks the players load, on the player page only', () => {
-  const java = read('android/app/src/main/java/com/aniultimatium/tv/MainActivity.java');
-  assert.match(java, /public WebResourceResponse shouldInterceptRequest[\s\S]{0,200}playerShown && adBlockOn && isAdHost\(request\.getUrl\(\)\.getHost\(\)\)/); assert.match(java, /getBoolean\("adblock", false\)/, 'ad network blocking is a choice, off by default'); assert.match(java, /playerShown = url != null && isPlayerPage\(/);
-  const list = /AD_HOSTS = \{([\s\S]*?)\};/.exec(java)[1].match(/"([^"]+)"/g).map(x => x.slice(1, -1));
-  for (const h of ['clearonclick.com', 'tonicgoverness.com', 'omg10.com', 'adsco.re', 'xadsmart.com']) assert.ok(list.includes(h), h + ' (seen in the players)');
-  for (const keep of ['histats.com', 'googlesyndication.com', 'matchora.pro', 'football77.org', 'esportex.site', 'streamec.st', 'hls.embedsrc.cfd']) assert.ok(!list.some(a => keep === a || keep.endsWith('.' + a)), keep + ' must not be blocked');
-});
+
 
 test('TV default source and the click note', () => {
   const s = read('public/sports.js'); assert.match(s, /createPrefs\(store, onFile\(root\.location\.protocol\) \? 'streamcenter' : 'sportsrc'\)/); assert.match(s, /starts only after a click on its play button/);

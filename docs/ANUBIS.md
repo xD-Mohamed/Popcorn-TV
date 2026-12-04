@@ -1,4 +1,4 @@
-# Anubis for the AniUltimatium website
+# Anubis for the self-hosted website
 
 [Anubis](https://github.com/TecharoHQ/anubis) is a small server that shows visitors a short proof-of-work check ("Making sure you're not a bot") and only then passes them to the real site. It cannot run inside a Cloudflare Worker, so it has to run on a machine you control, **in front of** the Worker.
 
@@ -7,7 +7,7 @@ visitor -> Caddy (HTTPS, adds a secret header) -> Anubis (challenge) -> the Clou
 ```
 
 ## What is protected, and what is not (on purpose)
-- **Protected:** the website's pages (`/`, `/index.html`, `/lite.html`, `/about`, `/about-lite`): a browser must pass the Anubis check once.
+- **Protected:** the website's pages (`/` and `/index.html`): a browser must pass the Anubis check once.
 - **Not protected:** `/api`, the hosted player `/player`, the Gamehub games, the phone pairing pages (`add.html`, `link.html`) and all scripts, styles and images. **The TV apps and the pairing pages call these directly, and a challenge page would break them.** So the API itself is *not* behind Anubis: a scraper that calls `/api` directly is not stopped by this. Rate limiting for the API is a separate Cloudflare setting (Security -> WAF -> Rate limiting).
 
 ## 1. Run Anubis (any Linux server with Docker, a DNS name pointing at it)

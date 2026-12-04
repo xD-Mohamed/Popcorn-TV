@@ -31,6 +31,16 @@ class Catalog(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path == "/fixture-provider":
+            body = b"""<!doctype html><p>Fixture</p><script>
+            parent.postMessage({type:'PLAYER_EVENT',data:{event:'playerstatus',currentTime:20,duration:100,paused:true}},'*');
+            </script>"""
+            self.send_response(200)
+            self.send_header("Content-Type","text/html")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if url.path == "/fixture-media.wav":
             media = self.server.media
             request_range = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
@@ -75,9 +85,14 @@ class Catalog(SimpleHTTPRequestHandler):
         elif action == "tv_meta":
             data = {"seasons": [{"s": i, "eps": [{"e": j, "name": "Episode %d" % j} for j in (1, 2)]}
                                 for i in (1, 2)]}
-        elif action in ("sources", "movie_sources") and params.get("id") in ("9123", "tt0009123"):
+        elif action == "movie_sources" and params.get("id") == "tt0009125":
+            data = {"mode":"embed", "embeds":[{"key":"vidcore","name":"VidCore",
+                    "url":f"http://127.0.0.1:{self.server.server_port}/fixture-provider"}],"skip":{"ed":{"start":85,"end":97}}}
+        elif action in ("sources", "movie_sources") and params.get("id") in ("9123", "tt0009123", "9124", "tt0009124"):
             data = {"url": f"http://127.0.0.1:{self.server.server_port}/fixture-media.wav", "mp4": True}
-            if action == "sources" and params.get("ep") in ("1", "2"):
+            if params.get("id") in ("9124","tt0009124"):
+                data["skip"] = {"ed":{"start":85,"end":97}}
+            elif action == "sources" and params.get("ep") in ("1", "2"):
                 data["skip"] = {"op": {"start": 10, "end": 20}, "ed": {"start": 89, "end": 84}}
         elif action == "skip" and params.get("mal") == "9123":
             if params.get("ep") == "2":
@@ -153,15 +168,20 @@ def run(page, server):
         item.click()
         assert page.locator("#detail").get_attribute("data-kind") == kind
         if kind == "anime":
+            page.locator("#dBrowseEpisodes").click()
             page.locator("#dRangeToggle").click()
             page.locator("#dRanges").get_by_text("Episodes 51–65", exact=True).click()
             assert page.locator("#dEps .episode-body b").first.inner_text() == "EP 51"
+            page.keyboard.press("Escape")
             page.locator("#dList").click()
         elif kind == "tv":
+            page.locator("#dBrowseEpisodes").click()
             page.locator("#dSeasonToggle").click()
             page.locator("#dRanges").get_by_text("Season 2").click()
             assert page.locator("#dEps .ep").first.evaluate("e=>e.__ep") == 2001
+            page.keyboard.press("Escape")
         else:
+            assert not page.locator("#dBrowseEpisodes").is_visible()
             assert page.locator("#dEps .ep").count() == 0
         expected = item.evaluate("e => EA.keyOf(e.__anime)")
         page.keyboard.press("Escape")
@@ -220,7 +240,9 @@ def run(page, server):
     page.locator("#browseSections").get_by_text("History", exact=True).click()
     page.locator("#histGrid .card").last.click()
     assert "EP 51" in page.locator("#dPlay").inner_text()
+    page.locator("#dBrowseEpisodes").click()
     assert page.locator("#dEps .episode-body b").first.inner_text() == "EP 51"
+    page.keyboard.press("Escape")
     page.locator("#dPlay").click()
     assert page.evaluate("EA.state.view === 'player' && EA.state.ep === 51 && EA.state.embedResume === 0")
     page.keyboard.press("Escape")
@@ -427,6 +449,117 @@ def check_player(page):
     print("Solid orange selection, white glyphs and labels, restricted glass, idle fade and pointer reveal passed")
 
 
+def check_credits(page):
+    def play(kind, ep):
+        item = {"id":9124 if kind=="anime" else "tt0009124", "kind":kind, "title":"Credits fixture",
+                "episodes":3, "status":"FINISHED", "format":"TV"}
+        page.evaluate("x=>{EA.openDetail(x[0]);EA.play(x[0],x[1],0)}",[item,ep])
+        page.wait_for_function("EA.video.readyState>=2 && EA.state.skip.ed")
+    def at(s):
+        page.evaluate("t=>{EA.video.pause();EA.video.currentTime=t}",s)
+        page.wait_for_function("t=>!EA.video.seeking && Math.abs(EA.video.currentTime-t)<.2",arg=s)
+    def end():
+        page.evaluate("EA.video.currentTime=99.6; EA.video.play()")
+    page.evaluate("EA.store.set('ea_autoskip',true); EA.store.set('ea_autonext',false)")
+    play("anime",1); at(84)
+    assert not page.locator("#skipBtn").is_visible()
+    at(86); page.wait_for_selector("#skipBtn.hf")
+    assert page.locator("#skipBtn").inner_text().strip() == "Next episode" and page.evaluate("EA.state.ep") == 1
+    page.keyboard.press("Enter")
+    page.wait_for_function("EA.state.ep===2 && EA.video.readyState>=2")
+    page.evaluate("EA.video.dispatchEvent(new Event('ended'))")
+    assert page.evaluate("EA.state.ep===2 && EA.progOf(EA.state.anime).ep===2")
+    end()
+    page.wait_for_function("EA.state.view==='detail'")
+    assert page.evaluate("EA.getProg()['a:9124'].ep") == 3
+    page.evaluate("EA.store.set('ea_autonext',true)")
+    play("anime",2); end()
+    page.wait_for_function("EA.state.ep===3 && EA.video.readyState>=2 && EA.state.view==='player'")
+    at(86)
+    assert not page.locator("#skipBtn").is_visible()
+    end(); page.wait_for_function("EA.state.view==='detail'")
+    play("tv",1002); page.wait_for_function("EA.state.tvMeta['tt0009124'].seasons")
+    at(86); page.wait_for_selector("#skipBtn.hf"); page.keyboard.press("Enter")
+    page.wait_for_function("EA.state.ep===2001 && EA.video.readyState>=2")
+    page.evaluate("EA_key(413)")
+    play("movie",1); at(86); assert not page.locator("#skipBtn").is_visible()
+    page.evaluate("EA_key(413)")
+    page.evaluate("""()=>{const a={id:'tt0009125',kind:'tv',title:'Hosted credits fixture'};EA.openDetail(a);EA.play(a,1002,0)}""")
+    page.wait_for_function("EA.state.embed && EA.state.cin.live && EA.state.cin.d===100")
+    def provider_event(kind, old=False):
+        page.evaluate("""([kind,old]) => {
+          const source=old?window._previousFixtureFrame:document.getElementById('embedFrame').contentWindow;
+          const data=kind==='credits'?{type:'PLAYER_EVENT',data:{event:'playerstatus',currentTime:86,duration:100,paused:true}}:{type:'ended'};
+          window.dispatchEvent(new MessageEvent('message',{source,data,origin:location.origin}));
+        }""", [kind,old])
+    page.evaluate("window._previousFixtureFrame=document.getElementById('embedFrame').contentWindow")
+    provider_event("credits"); page.wait_for_selector("#skipBtn.hf")
+    provider_event("ended")
+    page.wait_for_function("EA.state.ep===2001 && EA.state.embed && EA.state.cin.live")
+    provider_event("ended", old=True)
+    assert page.evaluate("EA.state.view==='player' && EA.state.ep===2001")
+    page.evaluate("EA_key(413)")
+    print("Verified credits CTA, optional advance, true ended autoplay, final episodes, films, cross-season and duplicate-event handling")
+
+
+def check_samsung_return(page):
+    def send(*signals):
+        prevented = page.evaluate("""signals => signals.map(s => {
+          let event;
+          if (s === 'hardware') {
+            event = new Event('tizenhwkey', {bubbles:true,cancelable:true});
+            Object.defineProperty(event,'keyName',{value:'back'});
+          } else {
+            event = new KeyboardEvent(s === 'release' ? 'keyup' : 'keydown',
+              {key:'BrowserBack',keyCode:10009,repeat:s === 'hold',bubbles:true,cancelable:true});
+          }
+          document.dispatchEvent(event); return event.defaultPrevented;
+        })""", list(signals))
+        assert all(prevented), (signals, prevented)
+
+    def open_menu():
+        page.evaluate("""() => {
+          const a={id:9123,mal:9123,title:'Timed episode',episodes:3};
+          EA.openDetail(a); EA.play(a,2,0);
+        }""")
+        page.wait_for_function("EA.video.readyState >= 2 && EA.video.duration > 90")
+        page.evaluate("EA.video.pause(); EA.video.currentTime=50")
+        page.wait_for_function("!EA.video.seeking && EA.video.currentTime===50")
+        page.keyboard.press("ArrowUp")
+        page.keyboard.press("Enter")
+        assert page.locator("#pmenu").is_visible()
+
+    def still_playing():
+        assert page.evaluate("EA.state.view==='player' && EA.state.ep===2 && EA.video.paused && EA.video.currentTime===50")
+        assert not page.locator("#pmenu").is_visible()
+
+    page.evaluate("EA_key(413)")  # leave the preceding playback regression
+    open_menu()
+    page.locator("#mrows .mrow").filter(has_text="Subtitle appearance").click()
+    send("hardware","press","release")
+    assert page.locator("#pmenu .mhead").inner_text() == "Playback settings"
+    send("press","hardware","release")
+    still_playing()
+    send("press","release","hardware")
+    assert page.evaluate("EA.state.view==='detail'")
+    open_menu()
+    send("press","hold","hardware","hold","release")
+    still_playing()
+    send("press","hardware","release")
+    assert page.evaluate("EA.state.view==='detail'")
+    open_menu()
+    send("hardware")
+    still_playing()
+    send("hardware")
+    assert page.evaluate("EA.state.view==='detail'")
+    open_menu()
+    send("press","release")
+    still_playing()
+    send("press","release")
+    assert page.evaluate("EA.state.view==='detail'")
+    print("Samsung Return closes one level for either event order, native-only, key-only, holds and rapid deliberate presses")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--player-only", action="store_true")
@@ -450,6 +583,8 @@ if __name__ == "__main__":
             if not args.player_only:
                 run(page, server)
             check_player(page)
+            check_samsung_return(page)
+            check_credits(page)
             assert not errors, errors
             browser.close()
     finally:

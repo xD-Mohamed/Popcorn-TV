@@ -51,6 +51,22 @@ def check(page, tab):
         assert page.evaluate("kind=>[...document.querySelectorAll('#rows .card')].every(c=>c.__anime.kind===kind)",expected)
         assert page.evaluate("kind=>[...document.querySelectorAll('#rows .card')].some(c=>c.__anime.title===kind+'Trending 26')",expected)
     page.evaluate("EA.setFocus(document.querySelector('.deep-shelf .card'))")
+    page.wait_for_function("document.querySelectorAll('.deep-shelf').length>=2")
+    budget = page.evaluate("""() => {
+      const first=document.querySelector('.deep-shelf .track'), card=first.children[Math.min(8,first.children.length-1)];
+      EA.setFocus(card);
+      const nearby=first.closest('.catalogue-slot').nextElementSibling.querySelectorAll('.card');
+      const center=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2};
+      const x=center(card), best=Array.from(nearby).reduce((a,b)=>Math.abs(center(a)-x)<=Math.abs(center(b)-x)?a:b);
+      let nodes=0, reads=0;
+      const create=Document.prototype.createElement, get=Storage.prototype.getItem;
+      Document.prototype.createElement=function(...args){nodes++;return create.apply(this,args)};
+      Storage.prototype.getItem=function(...args){reads++;return get.apply(this,args)};
+      try {document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:40,bubbles:true,cancelable:true}));}
+      finally {Document.prototype.createElement=create;Storage.prototype.getItem=get;}
+      return {nodes,reads,nearest:EA.state.focusEl===best};
+    }""")
+    assert budget == {'nodes':0,'reads':0,'nearest':True}, (tab,budget)
     visited = set()
     for _ in range(110):
         page.keyboard.press('ArrowDown')

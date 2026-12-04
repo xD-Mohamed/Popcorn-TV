@@ -266,7 +266,14 @@
     </div>
   </main>
 
-  <div id="trailer" class="hidden"><div id="trailerBox"><iframe id="trailerFrame" title="Trailer" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><button id="trailerClose" class="btn focusable">Close trailer</button></div></div>
+  <div id="trailer" class="hidden" role="dialog" aria-label="Title clip">
+    <div id="trailerBox">
+      <div id="clipSurface" class="tv-preview"></div>
+      <p id="clipStatus"></p>
+      <button id="clipStart" class="btn focusable hidden">Play with sound</button>
+      <button id="trailerClose" class="btn focusable">Back</button>
+    </div>
+  </div>
   <section id="detail" class="hidden" aria-label="Title details">
     <div id="dScroll">
       <div id="dHeroStage">
@@ -283,6 +290,7 @@
           <p id="dDesc"></p>
           <div id="dBtns">
             <button id="dPlay" class="btn primary focusable"></button>
+            <button id="dBrowseEpisodes" class="btn focusable" aria-controls="dEpisodes">Episodes</button>
             <button id="dList" class="btn focusable"></button>
             <button id="dTrailer" class="btn focusable hidden"></button>
             <button id="dOptionsButton" class="btn focusable" aria-controls="dOptions" aria-expanded="false">More</button>
@@ -307,6 +315,10 @@
           <p id="dFullDesc" class="hidden"></p>
         </div>
         <section id="dEpisodes" aria-labelledby="dEpisodeHeading">
+          <header id="dGuideMast">
+            <button id="dEpisodeBack" class="btn focusable">Back to title</button>
+            <h2 id="dGuideTitle"></h2>
+          </header>
           <div class="episode-head">
             <h3 id="dEpisodeHeading" class="sec">Episodes</h3>
             <span id="dEpisodeCount"></span>
@@ -319,7 +331,7 @@
           <div id="dEps"></div>
         </section>
         <div id="dMore"></div>
-        <div id="dCast" class="hidden"></div>
+        <div id="dCast" class="hidden" role="region" aria-label="Cast"></div>
       </div>
     </div>
   </section>

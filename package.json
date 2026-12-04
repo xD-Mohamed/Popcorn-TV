@@ -1,5 +1,5 @@
 {
-  "name": "aniultimatium",
+  "name": "popcorn-tv",
   "version": "1.17.0",
   "private": true,
   "engines": {
@@ -17,14 +17,14 @@
   "devDependencies": {
     "wrangler": "^4.148.0"
   },
-  "description": "Free IPTV player (M3U and Xtream) and English sub & dub anime app for Samsung Tizen, Android TV and Fire TV (and browsers): fast channel browser, TV guide, phone/QR setup, adaptive source ranking, AniList sync.",
-  "homepage": "https://github.com/AdvaithAvinash/AniUltimatium#readme",
+  "description": "Remote-first streaming app for Samsung Tizen TVs with a hosted catalogue and playback backend.",
+  "homepage": "https://github.com/xD-Mohamed/Popcorn-TV",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AdvaithAvinash/AniUltimatium.git"
+    "url": "git+https://github.com/xD-Mohamed/Popcorn-TV.git"
   },
   "bugs": {
-    "url": "https://github.com/AdvaithAvinash/AniUltimatium/issues"
+    "url": "https://github.com/xD-Mohamed/Popcorn-TV/issues"
   },
   "keywords": [
     "iptv",
@@ -32,8 +32,6 @@
     "m3u",
     "xtream-codes",
     "epg",
-    "android-tv",
-    "fire-tv",
     "samsung",
     "tizen",
     "smart-tv",

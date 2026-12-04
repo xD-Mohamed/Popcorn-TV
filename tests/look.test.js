@@ -35,14 +35,17 @@ test('Cinematic rows: "52m left" on Continue Watching, wide pictures (banner fir
   assert.strictEqual(leftLabel(52 * 60), '52m left'); assert.strictEqual(leftLabel(93 * 60), '1h 33m left'); assert.strictEqual(leftLabel(10), '1m left');
   assert.match(main, /\(UI_CINE \|\| ED_LITE\) && extra\.dur > 60 \? leftLabel\(extra\.dur - extra\.time\)/);
   const picked = [];
+  const art = { window: {} };
+  require('node:vm').runInNewContext(read('public/tv-art.js'), art);
   const card = require('node:vm').runInNewContext('(' + main.match(/function card\(a, extra\) \{[\s\S]*?\r?\n  \}/)[0] + ')', {
+    window: art.window,
     el: () => ({ appendChild() {}, setAttribute() {} }),
     titleImage: (_, title, candidates) => picked.push(Array.from(candidates)), tname: a => a.title,
     UI_CINE: false, ED_LITE: false, ic: () => ''
   });
   const item = { title: 'Example', kind: 'movie', cover: 'poster', coverSm: 'thumbnail', banner: 'wide' };
   card(item); card(item, { cont: true }); card(item, { wide: true });
-  assert.deepEqual(picked, [['thumbnail','poster','wide'], ['wide','poster','thumbnail'], ['wide','poster','thumbnail']]);
+  assert.deepEqual(picked, [['poster','thumbnail','wide'], ['wide','poster','thumbnail'], ['wide','poster','thumbnail']]);
 });
 
 test('Cinematic styles: floating centred pill bar with icon tabs (name on the active / focused one), blur with a solid fallback, old-engine fallbacks', () => {

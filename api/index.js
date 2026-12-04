@@ -365,7 +365,7 @@ async function viaAnimex(anilistId, ep, audio) {
           return c ? { start: +c.start, end: +c.end } : null;
         };
         const skip = { op: interval(/^(?:intro|opening|op)(?:\s+(?:theme|sequence|credits|\d+))?$/i),
-          ed: interval(/^(?:outro|ending|ed)(?:\s+(?:theme|sequence|credits|\d+))?$/i),
+          ed: interval(/^(?:(?:outro|ending|ed)(?:\s+(?:theme|sequence|credits|\d+))?|(?:(?:end|closing|final)\s+)?credits)$/i),
           recap: interval(/^(?:recap|episode recap|previously on)$/i) };
         const mp4 = /mp4/i.test(src.type || '') || /\.mp4(\?|$)/i.test(src.url);
         return { url: src.url, headers: ref ? { Referer: ref } : {}, subtitles, mp4, quality: mp4 ? (src.quality || '') : 'adaptive', matched: 'animex ' + pv,

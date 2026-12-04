@@ -84,8 +84,9 @@ test('v1.33: Embed.su and MoviesAPI servers, title_extra (cast, trailers, fanart
   const { titleExtra } = require('../lib/extras.js'); await assert.rejects(() => titleExtra('bad', 'movie', ''));
   assert.match(api, /case 'title_extra':[\s\S]{0,400}process\.env\.FANART_KEY/); assert.ok(!/['"`][0-9a-f]{32}['"`]/i.test(api + ex + main), 'no API key is written in the code');
   assert.match(ex, /assets\\\.fanart\\\.tv/, 'only fanart.tv image hosts are accepted');
-  for (const id of ['dLogo', 'dCast', 'dTrailer', 'trailer', 'trailerFrame', 'trailerClose', 'heroLogo']) assert.ok(html.includes('id="' + id + '"'), id);
-  assert.match(main, /if \(state\.trailerOn\) \{ closeTrailer\(\); return; \}/); assert.match(main, /youtube-nocookie\.com\/embed\//);
+  for (const id of ['dLogo', 'dCast', 'dTrailer', 'trailer', 'clipSurface', 'trailerClose', 'heroLogo']) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(main, /if \(state\.trailerOn\) \{ closeTrailer\(\); return; \}/); assert.doesNotMatch(main, /youtube-nocookie\.com\/embed\//);
+  assert.match(main, /PopcornPreview\.replay\(/); assert.doesNotMatch(html, /id="trailerFrame"/);
   assert.match(main, /recap: 'Skip Recap'/); assert.match(main, /t >= r\.start && t < r\.end/); assert.match(api, /types=recap&types=mixed-op&types=mixed-ed/);
   assert.match(css, /body\.ui-modern \.row\{-webkit-animation:risein/); assert.match(css, /prefers-reduced-motion:reduce/); assert.match(css, /body\.desktop\.ui-modern \.view[^{]*\{scroll-behavior:smooth\}/);
 });

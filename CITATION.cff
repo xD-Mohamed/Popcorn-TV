@@ -1,26 +1,18 @@
 cff-version: 1.2.0
-message: "If you use or reference this project, please cite it as below."
-title: "Aniultimatium: free IPTV player (M3U and Xtream) and anime app for Samsung Tizen, Android TV and Fire TV"
-abstract: "Free, open-source IPTV player for your own M3U or Xtream playlist with a fast channel browser, TV guide, phone/QR setup, plus English sub and dub anime, movies and TV shows, for Samsung Tizen TVs (4.0+), Android TV and Fire TV."
+message: "Please cite Popcorn TV and acknowledge the upstream AniUltimatium project."
+title: "Popcorn TV"
 type: software
-version: "1.7.0-beta.1"
 authors:
-  - alias: "AdvaithAvinash"
-repository-code: "https://github.com/AdvaithAvinash/AniUltimatium"
-url: "https://aniultimatium.advaithavinash404.workers.dev/"
+  - name: "xD-Mohamed"
+repository-code: "https://github.com/xD-Mohamed/Popcorn-TV"
 keywords:
-  - iptv
-  - iptv-player
-  - m3u
-  - xtream-codes
-  - epg
-  - android-tv
-  - fire-tv
   - samsung
   - tizen
   - smart-tv
-  - anime
-  - english-dub
-  - english-subtitles
-  - anilist
-  - streaming
+  - iptv
+references:
+  - type: software
+    title: "AniUltimatium"
+    authors:
+      - name: "AdvaithAvinash"
+    repository-code: "https://github.com/AdvaithAvinash/AniUltimatium"

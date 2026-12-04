@@ -18,6 +18,59 @@ function image() {
   }};
 }
 const tick=()=>new Promise(r=>setImmediate(r));
+function decodedView(response, sizes) {
+  const reads=[], images=[];
+  const ctx=view(async url=>{reads.push(url);return {ok:true,json:async()=>response(url)};});
+  ctx.window.Image=class {
+    set src(url) { images.push(url); const size=sizes[url]; queueMicrotask(()=>{if(!size){if(this.onerror)this.onerror();return;}
+      [this.naturalWidth,this.naturalHeight]=size;if(this.onload)this.onload();}); }
+    decode(){return Promise.resolve();}
+  };
+  return {art:ctx.window.PopcornArt,reads,images};
+}
+
+test('1080p cards request a bounded poster size or landscape thumbnail without a metadata request',()=>{
+  const {art,reads}=decodedView(()=>{},{}), base='https://images.metahub.space/';
+  const a={id:'tt0816692',kind:'movie',cover:base+'poster/small/tt0816692/img',banner:base+'background/medium/tt0816692/img'};
+  assert.equal(art.tileImages(a,false)[0],base+'poster/medium/tt0816692/img');
+  assert.equal(art.tileImages(a,true)[0],base+'background/small/tt0816692/img');
+  assert.equal(art.tileImages({id:'tt00001',cover:a.cover},false)[0],a.cover);
+  assert.deepEqual(reads,[]);
+});
+
+test('only decoded landscape Fanart belonging to the exact mapped anime upgrades a poor backdrop',async()=>{
+  const a={id:151807,kind:'anime',title:'Solo Leveling'}, base={url:'https://s/banner',w:758,h:140};
+  const rows=[{coverType:'Banner',url:'https://s/strip'},{coverType:'Poster',url:'https://s/portrait'},
+    {coverType:'Fanart',url:'https://s/bad'},{coverType:'Fanart',url:'https://s/hd'}];
+  const {art,reads,images}=decodedView(()=>({mappings:{anilist_id:a.id},images:rows}),
+    {'https://s/bad':[680,1000],'https://s/hd':[1920,1080]});
+  const accepted=[];
+  art.improve(a,'detail',base,()=>true,null,i=>accepted.push(i));await tick();
+  assert.equal(art.fitted({w:300,h:450},'detail'),true);
+  assert.deepEqual(images,['https://s/bad','https://s/hd']);
+  assert.deepEqual(accepted.map(i=>[i.url,i.w,i.h]),[['https://s/hd',1920,1080]]);
+  art.improve(a,'detail',base,()=>true,null,i=>accepted.push(i));await tick();assert.equal(reads.length,1);assert.equal(images.length,2);
+  art.improve(a,'hero',{w:1920,h:1080},()=>true,null,()=>assert.fail('adequate current backdrop'));
+  art.improve({...a,id:999},'detail',base,()=>true,null,()=>assert.fail('mismatched anime'));await tick();assert.equal(images.length,2);
+});
+
+test('a movie upgrade deduplicates the Cinemeta request, uses matching IMDb artwork and never downgrades a better active backdrop',async()=>{
+  const a={id:'tt0816692',kind:'movie',title:'Interstellar',year:2014}, base='https://images.metahub.space/background/';
+  const {art,reads,images}=decodedView(()=>({meta:{id:a.id,name:a.title,year:2014,background:base+'medium/'+a.id+'/img'}}),
+    {[base+'large/'+a.id+'/img']:[1920,1080]});
+  const got=[];const lookup=art.movieMeta(a);
+  art.improve(a,'detail',{w:480,h:270},()=>true,null,i=>got.push(i));
+  await lookup;await tick();assert.equal(reads.length,1);assert.equal(got[0].w,1920);
+  assert.equal(art.better(got[0],{w:2560,h:1440},'detail'),false);
+  art.improve({...a,title:'Unrelated film',year:1960},'detail',{w:300,h:450},()=>true,null,()=>assert.fail());
+  await tick();assert.equal(images.length,1);
+});
+test('secondary records with a conflicting release year and title cannot supply artwork', () => {
+  const match = view().window.PopcornArt.matchesMetadata;
+  const title = {id:'tt8014982',kind:'movie',title:'The Body',year:2026};
+  assert.equal(match(title,{id:title.id,name:'The Prince of Arcadia',releaseInfo:'1932'}),false);
+  assert.equal(match(title,{id:title.id,name:'The Body',releaseInfo:'2026'}),true);
+});
 test('bad thumbnail falls through to cover, then same-title banner before contacting metadata',async()=>{
   const ctx=view(()=>{throw Error('unexpected metadata request')});
   const img=image();

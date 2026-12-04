@@ -1,25 +1,42 @@
-"""Zip /public into Aniultimatium.wgt with config.xml and index.html at the archive root.
---lite: AniultimatiumLite.wgt (AniUltimatium Lite): lite.html becomes index.html, with its own app id and name."""
-import os, sys, zipfile, subprocess
-LITE = "--lite" in sys.argv
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-pub, out = os.path.join(root, "public"), os.path.join(root, "AniultimatiumLite.wgt" if LITE else "Aniultimatium.wgt")
-WEB_ONLY = {"robots.txt", "sitemap.xml", "llms.txt", "og.png", "link.html", "about.html", "about-lite.html", "add.html", "adframe.html", "vastrelay.html", "lite.html", "player.html"}      # served by the website only, not needed inside the TV app
-WEB_ONLY_DIRS = {"omnirift", "classicube"}                                                                # Gamehub games: served by the website only 
-if LITE: subprocess.check_call([sys.executable, os.path.join(root, "tools", "gen_lite.py")])
-if os.path.exists(out): os.remove(out)
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for d, dirs, files in os.walk(pub):
-        dirs[:] = [x for x in dirs if x not in WEB_ONLY_DIRS]                       # games etc. are loaded from the website, not packed into the TV app
-        for f in sorted(files):
-            if f in WEB_ONLY or f == "sponsor.js" or f.startswith('_t.'): continue
-            p = os.path.join(d, f)
-            rel = os.path.relpath(p, pub)
-            if LITE and rel == "index.html":
-                z.writestr("index.html", open(os.path.join(pub, "lite.html"), encoding="utf-8").read()); continue
-            if LITE and rel == "config.xml":
-                c = open(p, encoding="utf-8").read().replace("http://yourdomain/Aniultimatium", "http://yourdomain/AniultimatiumLite").replace('id="oXabc12345.EnglishAnime" package="oXabc12345"', 'id="AnUltLite1.AniUltimatiumLite" package="AnUltLite1"').replace("<name>Aniultimatium</name>", "<name>AniUltimatium Lite</name>")
-                assert "AniUltimatium Lite" in c and "AnUltLite1" in c
-                z.writestr("config.xml", c); continue
-            z.write(p, rel)
-print(out, zipfile.ZipFile(out).namelist())
+"""Build the unsigned Popcorn.wgt Samsung widget; its manifest stays at archive root."""
+import argparse
+import os
+from pathlib import Path
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = ROOT / "public"
+WEB_ONLY = {"robots.txt", "link.html", "add.html", "adframe.html", "vastrelay.html", "player.html", "sponsor.js"}
+WEB_ONLY_DIRS = {"omnirift", "classicube"}
+
+
+def build(output):
+    assets = [(ROOT / name, name) for name in ("LICENSE", "NOTICE.md")]
+    for directory, dirs, files in os.walk(PUBLIC):
+        dirs[:] = sorted(d for d in dirs if d not in WEB_ONLY_DIRS and not d.startswith("."))
+        for filename in sorted(files):
+            path = Path(directory) / filename
+            rel = path.relative_to(PUBLIC).as_posix()
+            if rel not in WEB_ONLY and not filename.startswith((".", "_t.")):
+                assets.append((path, rel))
+
+    with tempfile.NamedTemporaryFile(dir=output.parent, prefix=".popcorn-", suffix=".part", delete=False) as tmp:
+        temporary = Path(tmp.name)
+    try:
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as widget:
+            for path, name in assets:
+                entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                widget.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    print(f"{output} ({len(assets)} files)")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "Popcorn.wgt")
+    build(parser.parse_args().output.resolve())

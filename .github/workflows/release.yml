@@ -1,6 +1,4 @@
-# Builds Aniultimatium.wgt (tools/build_wgt.py) and Aniultimatium.apk (tools/build_apk.py) and attaches them to a DRAFT GitHub release.
-# Runs when a tag like "stable-v1.03", "beta-v1.06" or "v1.03" is pushed, or by hand from the Actions tab. beta-* releases are marked "pre-release".
-name: Release Aniultimatium.wgt
+name: Release Popcorn for Samsung TV
 
 on:
   push:
@@ -8,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (created on the selected commit if it does not exist)'
+        description: 'Release tag for the selected revision'
         required: true
-        default: 'beta-v1.06'
+        type: string
       draft:
-        description: 'Create as a draft (unpublished) release'
+        description: 'Save as an unpublished draft'
         type: boolean
         default: true
 
@@ -24,54 +22,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
-      - name: Tests and Tizen 4 compatibility check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test and build the Samsung widget
         run: |
           node --test tests/*.test.js
-          python3 tools/check_compat.py
-
-      - name: Build Aniultimatium.wgt
-        run: |
+          python3 -X utf8 tools/check_compat.py
           python3 tools/build_wgt.py
-          unzip -l Aniultimatium.wgt
-          head -1 public/main.js
+          python3 tests/check_wgt.py Popcorn.wgt
 
-      - name: Build AniultimatiumLite.wgt
-        run: |
-          python3 tools/build_wgt.py --lite
-          unzip -l AniultimatiumLite.wgt | tail -1
-
-      - name: Java 17 for Gradle (the default JDK on the runner is too new for it)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Build Aniultimatium.apk (Android TV / Fire TV)
-        continue-on-error: true            # a Gradle or SDK hiccup must not block the Samsung release
-        run: |
-          python3 tools/build_apk.py
-          ls -l Aniultimatium.apk
-
-      - name: Release name
-        id: meta
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          NAME="${TAG#stable-}"; NAME="${NAME#beta-}"; PRE=false
-          case "$TAG" in stable-*) NAME="Aniultimatium Stable ${NAME}";; beta-*) NAME="Aniultimatium Beta ${NAME}"; PRE=true;; *) NAME="Aniultimatium ${NAME}";; esac
-          echo "pre=$PRE" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-
-      - name: Create release with Aniultimatium.wgt
+      - name: Publish Popcorn.wgt
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: ${{ steps.meta.outputs.name }}
-          draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.draft == 'true' }}
-          prerelease: ${{ steps.meta.outputs.pre == 'true' }}
-          files: |
-            Aniultimatium.wgt
-            AniultimatiumLite.wgt
-            Aniultimatium.apk
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Popcorn TV ${{ inputs.tag || github.ref_name }}
+          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
+          prerelease: ${{ startsWith(inputs.tag || github.ref_name, 'beta-') || contains(inputs.tag || github.ref_name, '-beta') }}
+          fail_on_unmatched_files: true
+          files: Popcorn.wgt
           body_path: RELEASE_NOTES.md

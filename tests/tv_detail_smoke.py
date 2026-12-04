@@ -54,6 +54,12 @@ def smoke(page, server):
     assert cards.count() == 2 and series.count() == 1
     series.click()
     assert page.locator("#dTitle").inner_text() == "Black Clover"
+    assert not page.locator("#dEpisodes").is_visible()
+    page.evaluate("EA.setFocus(document.getElementById('dPlay'))")
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("EA.state.focusEl.id") == "dBrowseEpisodes"
+    page.keyboard.press("Enter")
+    assert page.locator("#dGuideTitle").inner_text() == "Black Clover"
     assert "Season 1 · 170 episodes" in page.locator("#dSeasonToggle").inner_text()
     # Enter/Back from the actual selector must restore the remote highlight.
     page.evaluate("EA.setFocus(document.querySelector('#dSeasonToggle'))")
@@ -72,14 +78,15 @@ def smoke(page, server):
     assert page.evaluate("EA.getHist()[0].anime.id === 195604 && EA.getHist()[0].ep === 3")
     page.evaluate("""const a=EA.state.anime; EA.store.set('ea_progress',{[EA.keyOf(a)]:{anime:a,ep:3,time:75,dur:1400,ts:Date.now()}});""")
     page.keyboard.press("Escape")
+    assert page.evaluate("EA.state.focusEl.id") == "dBrowseEpisodes"
+    page.keyboard.press("Escape")
     assert page.evaluate("EA.state.focusEl.__anime.id") == 97940
     page.keyboard.press("Enter")
     assert page.evaluate("EA.state.anime.id") == 195604
     assert "1:15" in page.locator("#dPlay").inner_text()
-    page.keyboard.press("ArrowDown")
-    assert page.evaluate("EA.state.focusEl.id") == "dSeasonToggle"
-    page.keyboard.press("ArrowDown")
+    page.locator("#dBrowseEpisodes").click()
     assert page.evaluate("EA.state.focusEl.__ep") == 3
+    page.keyboard.press("Escape")
     page.locator("#dOptionsButton").click()
     assert page.locator("#dOptions").is_visible()
     page.keyboard.press("Escape")
@@ -90,6 +97,7 @@ def smoke(page, server):
     print("Verified grouped search, real season IDs, episode playback, history, resume and remote Back")
 
     page.evaluate("""EA.openDetail({kind:'anime',id:987123,format:'TV',title:'Long catalog',episodes:1205})""")
+    page.locator("#dBrowseEpisodes").click()
     assert page.locator("#dEps .ep").count() == 50
     assert not page.locator("#dSeasonToggle").is_visible()
     page.locator("#dRangeToggle").click()
@@ -98,6 +106,7 @@ def smoke(page, server):
     assert page.locator("#dEps .ep").last.evaluate("n=>n.__ep") == 1205
     page.keyboard.press("Escape")
     page.evaluate("""EA.openDetail({kind:'tv',id:'tt9999999',format:'TV Show',title:'Test Series'})""")
+    page.locator("#dBrowseEpisodes").click()
     page.locator("#dSeasonToggle").click()
     page.locator("#dRanges").get_by_text("Season 2 · 66 episodes", exact=True).click()
     page.locator("#dRangeToggle").click()
@@ -110,6 +119,7 @@ def smoke(page, server):
     page.keyboard.press("Escape")
     assert page.evaluate("EA.state.focusEl.__ep") == 2061
     print("Verified bounded 1,205-episode catalog and named seasonal episodes with genuine metadata fields")
+    page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     select_tab(page, 'search')
     page.locator("#typeChips").get_by_text("Anime", exact=True).click()

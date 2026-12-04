@@ -65,6 +65,10 @@ def smoke(browser, server):
         page.on("pageerror", lambda error: errors.append(str(error)))
         script(page)
         open_from_home(page, server)
+        assert not page.locator("#dEpisodes").is_visible()
+        assert page.locator("#dHeroStage").bounding_box()["height"] == page.viewport_size["height"]
+        page.locator("#dBrowseEpisodes").click()
+        assert page.locator("#dGuideTitle").inner_text() == "One Piece"
         assert "Loading" in page.locator("#dEps").inner_text()
         if mode == "next":
             page.evaluate("""EA.state.anime.next={ep:1181,at:Math.floor(Date.now()/1000)+86400};
@@ -75,6 +79,7 @@ def smoke(browser, server):
             page.keyboard.press("Escape")
             page.evaluate("""EA.openDetail({id:777777,kind:'anime',title:'A separate work',format:'TV',status:'FINISHED',episodes:4})""")
             page.evaluate("data=>finishEpisodeGuide(data)", evidence())
+            page.locator("#dBrowseEpisodes").click()
             page.wait_for_timeout(120)
             assert page.locator("#dEps .ep").count() == 4
             assert page.evaluate("EA.state.anime.id") == 777777
@@ -104,7 +109,13 @@ def smoke(browser, server):
         assert page.locator('#phud [data-act="next"]').evaluate("b=>b.classList.contains('hidden')")
         page.keyboard.press("Escape")
         page.keyboard.press("Escape")
+        assert page.evaluate("EA.state.focusEl.id") == "dBrowseEpisodes"
+        page.keyboard.press("Enter")
+        assert page.evaluate("EA.state.focusEl.__ep") == 1180
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
         page.evaluate("EA.openDetail(" + json.dumps(ONE_PIECE) + ")")
+        page.locator("#dBrowseEpisodes").click()
         assert page.locator("#dEps .ep").count() > 0
         assert "1,180 aired" in page.locator("#dRangeToggle").inner_text()
         assert not errors, errors

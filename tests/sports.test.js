@@ -76,7 +76,6 @@ test('wiring: tab, view, sheet and player exist; scripts load after main.js; Bac
   assert.match(main, /if \(state\.sportsPlay && state\.anime && state\.anime\.sports && EA\.sports\) \{ EA\.sports\.afterPlayer\(\); return; \}/, 'add-on channel: Back from the normal player returns to the match, and only for a sports title');
   assert.match(main, /directSrc\(a\.direct, a\.directRef\)/);
   assert.match(read('tools/check_compat.py'), /'matchora\.js', 'providers\.js', 'sports\.js', 'dream\.js'/);
-  assert.ok(!/matchora/i.test(read('public/lite.html')), 'Lite (no hosted players) has no Matchora');
 });
 
 test('player safety in the module: the embed address is validated again before use; frames get permissions only for it; no sandbox is claimed', () => {

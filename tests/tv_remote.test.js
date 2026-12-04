@@ -62,6 +62,19 @@ test('Next is offered only for a published successor, including across TV season
   assert.equal(next(show, 2001), 0); assert.equal(next(show, 9999), 0);
 });
 
+test('a completed anime season advances only to its verified, already-aired direct sequel', () => {
+  const main = source('main.js'), a = {kind:'anime',format:'TV',id:12,episodes:10,status:'FINISHED'};
+  let sequel = {id:13,kind:'anime',format:'TV',status:'RELEASING',airedEpisodes:1};
+  const series = {nextPart:()=>sequel}, ctx = {window:{PopcornAnimeSeries:series},PopcornAnimeSeries:series,
+    nextPlayableEpisode:()=>0, scheduledCount:()=>0};
+  const target = vm.runInNewContext('(' + main.match(/function nextEpisodeTarget\([^)]*\) \{[\s\S]*?\r?\n  \}/)[0] + ')',ctx);
+  assert.equal(target(a,10).title.id,13); assert.equal(target(a,10).ep,1);
+  assert.equal(target(a,9),null);
+  sequel.airedEpisodes = 0; assert.equal(target(a,10),null);
+  sequel.status = 'NOT_YET_RELEASED'; assert.equal(target(a,10),null);
+  sequel = null; assert.equal(target(a,10),null);
+});
+
 test('left and right still seek on the centered control; Up then Right reaches Next', () => {
   const controls = ['back', 'menu', 'next', 'toggle'].map(action => ({ getAttribute: () => action }));
   const state = { hudIdx: 3, view: 'player' }, actions = [];
@@ -105,8 +118,8 @@ function samsungPlayer() {
   const video = new Video(); video.dispatchEvent = e => events.push(e.type);
   const document = { getElementById: () => video, body: { className: '' }, documentElement: { className: '' },
     addEventListener() {}, createEvent: () => ({ initEvent(type) { this.type = type; } }) };
-  let prepared, time = 30000;
-  const av = { open() {}, setDisplayMethod() {}, setDisplayRect() {}, setListener() {}, stop() {}, close() {},
+  let prepared, listener, time = 30000;
+  const av = { open() {}, setDisplayMethod() {}, setDisplayRect() {}, setListener(l) { listener=l; }, stop() {}, close() {},
     prepareAsync(ok) { prepared = ok; }, getDuration: () => 120000, getCurrentTime: () => time, getCurrentStreamInfo: () => [],
     play() { calls.push('play'); }, pause() { calls.push('pause'); },
     seekTo(ms, ok, fail) { calls.push(ms); seekCalls.push({ ok() { time = ms; ok(); }, fail }); } };
@@ -115,7 +128,7 @@ function samsungPlayer() {
   ctx.window = ctx;
   vm.runInNewContext(source('avp.js'), ctx);
   video.src = 'https://example.test/film.mp4';
-  return { video, calls, events, seekCalls, prepare: () => prepared() };
+  return { video, calls, events, seekCalls, prepare: () => prepared(), listener: () => listener };
 }
 
 test('Samsung queues repeated seeks and pause without overlapping AVPlay calls', () => {
@@ -134,4 +147,12 @@ test('Samsung can cancel pending autoplay and a rejected seek keeps the actual p
   video.play(); video.currentTime = 30; seekCalls[0].ok();
   video.currentTime = 80; seekCalls[1].fail();
   assert.equal(video.currentTime, 30); assert.ok(events.includes('avseekerror'));
+});
+
+test('Samsung AVPlay completion belongs to one stream and fires once', () => {
+  const {video,events,listener,prepare} = samsungPlayer(); video.play(); prepare();
+  const old = listener(); old.onstreamcompleted(); old.onstreamcompleted();
+  assert.equal(video.ended,true); assert.equal(events.filter(e=>e==='ended').length,1);
+  video.src='https://example.test/next.mp4'; prepare(); old.onstreamcompleted();
+  assert.equal(video.ended,false); assert.equal(events.filter(e=>e==='ended').length,1);
 });

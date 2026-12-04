@@ -1,13 +1,6 @@
-Aniultimatium.wgt
-AniultimatiumLite.wgt
-Aniultimatium.apk
-Aniultimatium.apk
+/*.wgt
 node_modules/
 data/
 .wrangler/
-android/app/src/main/assets/
-android/app/build/
-android/build/
-android/.gradle/
-android/local.properties
 .codegraph/
+__pycache__/

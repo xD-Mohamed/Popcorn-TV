@@ -79,7 +79,7 @@
         onevent: function () {},
         onsubtitlechange: function () {},
         ondrmevent: function () {},
-        onstreamcompleted: function () { if (cur !== s) return; s.paused = true; s.wantPlay = false; fire('ended'); },
+        onstreamcompleted: function () { if (cur !== s || s.ended) return; s.ended = true; s.paused = true; s.wantPlay = false; fire('ended'); },
         onerror: function () { fail(s, 'stream'); }
       });
       s.wd = setTimeout(function () { if (cur === s && !s.started && (!s.ready || s.wantPlay)) fail(s, 'timeout'); }, 15000);
@@ -110,6 +110,8 @@
   });
   def('duration', function () { return cur ? (cur.ready ? (cur.dur > 0 ? cur.dur / 1000 : Infinity) : NaN) : natDur.get.call(video); });
   def('paused', function () { return cur ? !cur.wantPlay : natPaused.get.call(video); });
+  var natEnded = nat('ended');
+  def('ended', function () { return cur ? !!cur.ended : natEnded.get.call(video); });
   def('readyState', function () { return cur ? (cur.ready && !cur.buf && cur.started ? 4 : cur.ready ? 2 : 1) : natRS.get.call(video); });
   def('buffered', function () { return cur ? { length: 0, start: function () { return 0; }, end: function () { return 0; } } : natBuf.get.call(video); });
   def('videoWidth', function () { return cur ? (cur.info ? cur.info.w : 0) : natVW.get.call(video); });

@@ -23,7 +23,7 @@ test('Stremio account sign-in runs in the phone browser and reaches the TV throu
   assert.ok(read('wrangler.jsonc').includes('PairBox'));
 });
 
-test('AniUltimatium Lite: own entry page and package, only non-pirate preinstalled add-ons, no hosted players', () => {
+test('optional add-on backend keeps its own presets and source isolation', () => {
   const m = read('public/main.js'), mv = read('lib/movies.js');
   assert.ok(/var ED_LITE = !!window\.EA_LITE/.test(m));
   const lite = m.slice(m.indexOf('var PRE = ED_LITE ? ['), m.indexOf('] : [', m.indexOf('var PRE = ED_LITE ? [')));
@@ -32,7 +32,6 @@ test('AniUltimatium Lite: own entry page and package, only non-pirate preinstall
   const lj = read('lib/lite.js'); assert.ok(!/require\('\.\/movies'\)|EMBEDS|vidsrc|2embed|videasy|viaArchive/i.test(lj.replace(/^\/\/.*$/mg, '')), 'lib/lite.js uses no hosted players, scrapers or built-in catalogue');
   assert.ok(m.includes("action: 'lite_sources'") && read('api/index.js').includes("case 'lite_sources'"));
   const lv = read('public/live.js'); assert.ok(lv.includes("window.EA_LITE && o[0] === 'free'"));
-  const b = read('tools/build_wgt.py'); assert.ok(b.includes('--lite') && b.includes('AnUltLite1'));
 });
 
 test('Direct stream page, P2P switch (on by default), tutorial and Watch on phone exist', () => {

@@ -63,6 +63,12 @@
     var id = tv(a) ? a.id : a && a.kind === 'tv' ? imdbAnime[a.id] : 0;
     return id && owner[id] ? owner[id].key : '';
   }
+  function nextPart(a) {
+    var group = tv(a) && owner[a.id];
+    if (!group) return null;
+    var successors = group.ids.filter(function (id) { return group.follows[id] === Number(a.id); });
+    return successors.length === 1 && records[successors[0]] ? copy(records[successors[0]]) : null;
+  }
   function parts(a) {
     if (!tv(a) || !key(a)) return [];
     store(a);
@@ -123,7 +129,7 @@
     if (ids.length && root.EA && root.EA.aniQuery) {
       var query = 'query($ids:[Int]){Page(perPage:12){media(id_in:$ids,type:ANIME,isAdult:false){' + fields +
         ' relations{edges{relationType node{' + fields + '}}}}}}';
-      var request = root.EA.aniQuery(query, { ids: ids }).then(function (d) { return register(d.Page.media); }, function () {
+      var request = root.EA.aniQuery(query, { ids: ids }).then(function (d) { return register((d && d.Page && d.Page.media) || []); }, function () {
         ids.forEach(function (id) { checked[id].until = Date.now() + 60000; }); return false;
       });
       ids.forEach(function (id) { checked[id] = { promise: request, until: now + 1800000 }; });
@@ -143,6 +149,6 @@
     }
     return step();
   }
-  root.PopcornAnimeSeries = { key: key, parts: parts, collapse: collapse, discover: discover, discoverFamily: discoverFamily, register: register,
+  root.PopcornAnimeSeries = { key: key, parts: parts, nextPart: nextPart, collapse: collapse, discover: discover, discoverFamily: discoverFamily, register: register,
     seasonLabel: function (a, index) { return qualifier(a).label || (/\barc\b/i.test(a.title) ? a.title.split(':').pop().trim() : 'Season ' + (index + 1)); } };
 }(typeof window === 'undefined' ? module.exports : window));
