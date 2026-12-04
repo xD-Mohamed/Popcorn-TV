@@ -65,8 +65,9 @@
 
   <main id="viewHome" class="view">
     <section id="hero">
-      <div id="heroBg" class="spot-layer" aria-hidden="true"></div>
-      <div id="heroBgAlt" class="spot-layer" aria-hidden="true"></div>
+      <div id="heroSurfaces" aria-hidden="true">
+        <div id="heroBg" class="spot-layer"></div><div id="heroBgAlt" class="spot-layer"></div>
+      </div>
       <div id="heroPreview" class="tv-preview" aria-hidden="true"></div>
       <div id="heroShade"></div>
       <div id="heroBody">
@@ -277,7 +278,7 @@
   <section id="detail" class="hidden" aria-label="Title details">
     <div id="dScroll">
       <div id="dHeroStage">
-      <div id="dBg" aria-hidden="true"><img id="dBackdropImage" alt=""></div>
+      <div id="dBg" aria-hidden="true"><div class="detail-art-layer"><img id="dBackdropImage" alt=""></div><div class="detail-art-layer"><img id="dBackdropAlt" alt=""></div></div>
       <div id="dPreview" class="tv-preview" aria-hidden="true"></div>
       <div id="dShade" aria-hidden="true"></div>
       <button id="dBack" class="btn ghost focusable" aria-label="Back"></button>

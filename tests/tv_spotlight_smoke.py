@@ -1,6 +1,7 @@
 """Offline Chromium spotlight test with controlled metadata, artwork and time."""
 import asyncio
 import base64
+import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from playwright.async_api import async_playwright
@@ -16,6 +17,7 @@ async def run():
         errors, requested = [], []
         delayed = asyncio.Event()
         anime_gate = None
+        cold_test = False
         page.on('pageerror', lambda e: errors.append(str(e)))
 
         async def serve(route):
@@ -37,7 +39,11 @@ async def run():
                               cover='https://spot.test/poster/'+kind+str(i), banner='https://spot.test/backdrop/'+kind+str(i),
                               format='TV', episodes=10, genres=['Action']) for i in range(12)]
                 if kind == 'anime': items[0]['title'] = 'One Piece'
-                return await route.fulfill(json={'rows':[{'title':'Trending','items':items}]})
+                rows = [{'title':'Trending','items':items}]
+                if cold_test:
+                    rows = [{'title':'Trending','items':items[:2]}, {'title':'Popular This Week','items':items[2:7]},
+                            {'title':'Top Rated','items':items[7:]}]
+                return await route.fulfill(json={'rows':rows})
             return await route.fulfill(json={})
 
         await page.route('**/*',serve)
@@ -55,7 +61,7 @@ async def run():
         await page.mouse.move(0,0)
         await page.evaluate("EA.setFocus(document.querySelector('#heroInfo'))")
         delayed.set()
-        await page.wait_for_function("EA.state.hero.length>=6")
+        await page.wait_for_function("EA.state.hero.some(a=>a.kind==='movie')")
         assert await page.locator('#heroTitle').inner_text() == first
         await page.clock.fast_forward(9500)
         await page.wait_for_function("document.getElementById('heroTitle').textContent!=="+repr(first))
@@ -69,6 +75,10 @@ async def run():
             selected = await page.locator('#heroTitle').inner_text()
             assert selected not in shown
             shown.add(selected)
+        await page.clock.fast_forward(9500)
+        await page.wait_for_function("title=>document.getElementById('heroTitle').textContent!==title",arg=selected)
+        selected=await page.locator('#heroTitle').inner_text()
+        assert selected not in shown, 'A finished active cycle must sample a fresh unseen title'
         await page.evaluate("document.querySelector('#viewHome').scrollTop=1700")
         await page.clock.run_for(100)
         await page.clock.fast_forward(19000)
@@ -122,9 +132,9 @@ async def run():
                 await late.wait_for_function("EA.state.hero.length>0")
                 assert (await late.locator('#heroTitle').inner_text()).startswith(('movie ','tv '))
             anime_gate.set()
-            await late.wait_for_function("EA.state.hero.length>=7 && document.querySelector('#hero .spot-layer[data-on]')")
+            await late.wait_for_function("new Set(EA.state.hero.map(a=>a.kind)).size===2 && document.querySelector('#hero .spot-layer[data-on]')")
             if arrive_in_time: assert await late.locator('#heroTitle').inner_text() == 'One Piece'
-            assert await late.evaluate("new Set(EA.state.hero.slice(0,3).map(a=>a.kind)).size===3")
+            assert await late.evaluate("new Set(EA.state.hero.slice(0,2).map(a=>a.kind)).size===2 && EA.state.hero.every(a=>a.kind==='movie' || a.kind==='anime')")
             assert await late.evaluate("EA.state.hero.some(a=>a.title==='One Piece')")
             if arrive_in_time:
                 await late.evaluate("""()=>{EA.showTab('browse',true);EA.previewHero=(a,h)=>{window.previewHooks=h;return true;};
@@ -149,8 +159,25 @@ async def run():
                 assert await late.evaluate("previewHooks!==profileHooks && previewHooks.current()")
             await late.close()
         assert not errors,errors
-        print('Late anime within/beyond grace period, three-kind interleaving, known popular anime and confirmed-preview rotation lock passed.')
+        print('Late anime within/beyond grace period, anime/film interleaving, known popular anime and confirmed-preview rotation lock passed.')
         await browser.close()
+        cold_test = True
+        openings, kinds = [], []
+        with tempfile.TemporaryDirectory() as profile:
+            for i in range(6):
+                cold = await pw.chromium.launch_persistent_context(profile, viewport={'width':1600,'height':900}, user_agent='SMART-TV Tizen Chrome/130')
+                p = cold.pages[0]
+                await p.route('**/*',serve)
+                await p.add_init_script("localStorage.setItem('ea_notice_off','true')")
+                await p.goto((PUBLIC/'index.html').as_uri()+'?nointro=1',wait_until='domcontentloaded')
+                await p.wait_for_function("window.EA && EA.state.hero.some(a=>a.kind==='anime') && EA.state.hero.some(a=>a.kind==='movie')")
+                title,kind,recent=await p.evaluate("""()=>[EA.state.hero[0].title, EA.state.hero[0].kind,JSON.parse(localStorage.getItem('ea_spotlight_recent'))]""")
+                assert len(recent)==i+1 and title not in openings,(openings,title,recent)
+                openings.append(title);kinds.append(kind)
+                await cold.close()
+        assert kinds==['anime','movie']*3,kinds
+        assert any(n not in ['One Piece','anime 1','movie 0','movie 1'] for n in openings)
+        print('Six cold Chromium launches using one disk profile chose six distinct openings and alternated anime and films:',openings)
 
 
 if __name__ == '__main__':

@@ -17,7 +17,13 @@
 .cinema-tv #viewHome { padding-top: 0; }
 .cinema-tv #hero { min-height: 25rem; height: 66vh; background: #08090b; }
 .cinema-tv #hero .spot-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: none; background: #101115 center 32% / cover no-repeat; opacity: 0; transition: opacity .62s ease-in-out; pointer-events: none; }
-.cinema-tv #hero .spot-layer[data-on] { opacity: 1; }
+.cinema-tv #heroSurfaces { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.cinema-tv #hero .spot-layer[data-on] { z-index: 0; opacity: 1; transition: none; }
+.cinema-tv #hero .spot-layer[data-leaving] { z-index: 1; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .cinema-tv:not(.lite) .spot-layer[data-on][data-enter], .cinema-tv:not(.lite) .detail-art-layer[data-on][data-enter] { animation: stage-art-in .42s ease-out; }
+  @keyframes stage-art-in { from { opacity: 0; } to { opacity: 1; } }
+}
 .cinema-tv.lite #hero .spot-layer { transition: none; }
 @media (prefers-reduced-motion: reduce) { .cinema-tv #hero .spot-layer { transition: none; } }
 .cinema-tv #heroShade {

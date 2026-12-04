@@ -34,6 +34,18 @@ with sync_playwright() as pw:
     assert page.evaluate("getComputedStyle(EA.state.focusEl).color") == 'rgb(255, 255, 255)'
     assert page.evaluate("getComputedStyle(EA.state.focusEl).backgroundColor") == 'rgb(232, 90, 22)'
     key('ArrowRight'); assert not nav.is_visible() and focused() == 'heroPlay'
+    page.evaluate("window.AniNative={exit(){throw Error('unexpected exit')}}")
+    for native_first in (True,False):
+        key('ArrowLeft'); assert nav.is_visible()
+        cancelled = page.evaluate("""first=>{
+          const seen=[];
+          function hardware(){const e=new Event('tizenhwkey',{bubbles:true,cancelable:true});e.keyName='back';document.dispatchEvent(e);seen.push(e.defaultPrevented);}
+          function key(type){const e=new KeyboardEvent(type,{key:'BrowserBack',keyCode:10009,bubbles:true,cancelable:true});document.dispatchEvent(e);seen.push(e.defaultPrevented);}
+          if(first)hardware();key('keydown');key('keyup');if(!first)hardware();
+          return seen;
+        }""", native_first)
+        assert all(cancelled) and not nav.is_visible() and focused()=='heroPlay'
+        assert page.evaluate("EA.state.view==='discover' && !document.querySelector('.exitask')")
     page.evaluate("window.first=document.querySelector('#rows .track .card');EA.setFocus(first.nextElementSibling)")
     key('ArrowLeft'); assert page.evaluate("EA.state.focusEl===first") and not nav.is_visible()
     key('ArrowLeft'); assert nav.is_visible()

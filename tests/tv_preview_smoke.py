@@ -70,6 +70,8 @@ def audible_policy(browser, media):
 def run(page, media):
     requests, errors = [], []
     with_home = False
+    slow = ""
+    parked = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     headers = {"Access-Control-Allow-Origin": "*"}
     def route(request):
@@ -95,9 +97,15 @@ def run(page, media):
             if with_home and q.get("action") == ["movies_home"] and 'type' not in q:
                 data = {"rows":[{"title":"Featured","items":[{"kind":"movie","id":f"tt910000{i}","title":f"Featured {i}",
                     "genres":["Action"],"cover":f"https://art.example/poster{i}","banner":f"https://art.example/backdrop{i}"} for i in range(3)]}]}
+            elif q.get("action") == ["movies_search"] and 'type' not in q:
+                data = {"results":[{"kind":"movie","id":"tt33764258","title":"The Odyssey","year":2026,
+                                    "cover":"https://art.example/odyssey","genres":[]}]}
             elif q.get("action") == ["movie_sources"]:
                 movie = q["id"][0]
                 requests.append(movie)
+                if movie == slow:
+                    parked.append(request)
+                    return
                 data = ({"mode":"embed", "embeds":[{"url":"https://never-open.example/player"}]} if movie == "tt9000003"
                         else {"mode":"direct", "url":"https://preview.example/program.mp4", "type":"mp4"})
             elif q.get("action") == ["tv_meta"]:
@@ -194,6 +202,41 @@ def run(page, media):
     assert not page.locator(".tv-preview video").count()
     assert page.evaluate("JSON.stringify([EA.getHist(), EA.getProg()])") == baseline and not errors
     print("Home uses real native preview frames, holds its title past nine seconds and advances after its sample")
+    page.evaluate("window.AniNative={exit(){throw Error('unexpected app exit')}}")
+    def remote_back(hardware_first):
+        page.evaluate("""first=>{
+          function hardware(){const e=new Event('tizenhwkey',{bubbles:true,cancelable:true});e.keyName='back';document.dispatchEvent(e);}
+          function key(type){document.dispatchEvent(new KeyboardEvent(type,{keyCode:10009,key:'BrowserBack',bubbles:true,cancelable:true}));}
+          if(first) hardware();
+          key('keydown');key('keyup');
+          if(!first) hardware();
+        }""",hardware_first)
+    def open_while_slow():
+        with page.expect_request(lambda r: parse_qs(urlsplit(r.url).query).get("action")==["movie_sources"] and
+                                parse_qs(urlsplit(r.url).query).get("id")==[slow]):
+            page.keyboard.press("Enter")
+        assert page.evaluate("EA.state.view==='detail' && document.getElementById('dBack').offsetParent!==null")
+        assert page.locator("#dPreview").get_attribute("data-preview-state")=="loading"
+        assert not page.locator("#trailer").is_visible() and not page.locator("#dTrailer").is_visible()
+    slow="tt33764258"
+    page.evaluate("EA.showTab('search',true)")
+    page.locator("#searchInput").fill("The Odyssey");page.keyboard.press("Enter")
+    page.wait_for_function("Array.from(document.querySelectorAll('#searchGrid .card')).some(c=>c.__anime.id==='tt33764258')")
+    page.evaluate("EA.setFocus(Array.from(document.querySelectorAll('#searchGrid .card')).find(c=>c.__anime.id==='tt33764258'))")
+    open_while_slow();remote_back(True)
+    assert page.evaluate("EA.state.view==='search' && EA.state.focusEl.__anime.id==='tt33764258' && !document.querySelector('.exitask')")
+    parked.pop().fulfill(headers=headers,json={"mode":"direct","url":"https://preview.example/late.mp4"})
+    assert not page.locator("#dPreview video").count()
+    page.evaluate("EA.showTab('discover',true);EA.setFocus(document.getElementById('heroInfo'))")
+    slow=page.evaluate("EA.state.hero[EA.state.heroIdx].id")
+    open_while_slow()
+    page.wait_for_function("!document.querySelector('#dPreview').dataset.previewState",timeout=16000)
+    assert not page.locator("#dPreview video").count() and not page.locator("#dTrailer").is_visible()
+    remote_back(False)
+    assert page.evaluate("EA.state.view==='discover' && EA.state.focusEl.id==='heroInfo' && !document.querySelector('.exitask')")
+    parked.pop().abort()
+    assert page.evaluate("JSON.stringify([EA.getHist(), EA.getProg()])")==baseline and not errors
+    print("Pending and timed-out movie previews keep artwork, cancel stale media, and return once to the originating Search/Home control")
 
 
 if __name__ == "__main__":

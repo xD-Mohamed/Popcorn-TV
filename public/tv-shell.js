@@ -68,8 +68,9 @@
     if (!ctx.allowed()) { close(false); return; }
     var k = e.keyCode, cur = ctx.state.focusEl;
     if (k !== 9 && k !== 37 && k !== 38 && k !== 39 && k !== 40 && k !== 13 && !ctx.back(k)) return;
+    if (ctx.back(k)) { ctx.returnEvent(e, 'key'); return; }
     e.preventDefault(); e.stopImmediatePropagation();
-    if (ctx.back(k) || k === 39) { if (ctx.back(k)) ctx.state.lastBack = Date.now(); close(true); return; }
+    if (k === 39) { close(true); return; }
     if (k === 13) { if (!e.repeat && cur && menu.contains(cur)) ctx.activate(cur); return; }
     if (k === 37) return;
     var list = Array.prototype.filter.call(menu.querySelectorAll('.focusable'), function (b) { return b.offsetParent && !b.disabled; });

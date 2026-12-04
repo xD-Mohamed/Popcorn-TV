@@ -81,7 +81,8 @@
         .then(function (d) { clearTimeout(timer); resolve(d); }, function () { clearTimeout(timer); resolve(null); });
     });
   }
-  var records = [], candidateCache = [], resolved = [], activeArt = false, pendingArt = null;
+  var records = [], candidateCache = [], resolved = [], activeArt = false, pendingArt = [];
+  var prepared = [], pins = [], probes = {}, decodeQueue = [], decoding = 0, requestOrder = 0;
   function cached(list, limit, key, load, current) {
     for (var i = list.length - 1; i >= 0; i--) {
       if (Date.now() >= list[i].until) list.splice(i, 1);
@@ -118,12 +119,15 @@
     return image && image.w && image.h && image.w / image.h >= 1.32 ? Math.min(image.w / area.w, image.h / area.h) : 0;
   }
   function fitted(image, stage) { return !!(image && image.w && image.h && score(image, target(stage)) < .52); }
-  function decode(url) {
+  function decodeNative(url) {
     return new Promise(function (resolve) {
       var img = new root.Image(), done = false;
       function finish(ok) {
         if (done) return; done = true; clearTimeout(timer); img.onload = img.onerror = null;
-        resolve(ok && img.naturalWidth && img.naturalHeight ? { url: url, w: img.naturalWidth, h: img.naturalHeight } : null);
+        if (ok && img.naturalWidth && img.naturalHeight) {
+          pins.push(img); if (pins.length > 2) pins.shift();
+          resolve({ url: url, w: img.naturalWidth, h: img.naturalHeight });
+        } else resolve(null);
       }
       var timer = setTimeout(function () { finish(false); }, 4500);
       img.decoding = 'async'; img.onerror = function () { finish(false); };
@@ -131,11 +135,24 @@
       img.src = url;
     });
   }
-  function improve(a, stage, base, current, extra, apply) {
+  function decode(url) {
+    if (probes[url]) return probes[url];
+    var resolve, promise = new Promise(function (done) { resolve = done; });
+    probes[url] = promise; decodeQueue.unshift({ url: url, done: resolve });
+    if (decodeQueue.length > 3) { var old = decodeQueue.pop(); delete probes[old.url]; old.done(null); }
+    function pumpDecode() {
+      if (decoding >= 2 || !decodeQueue.length) return;
+      var job = decodeQueue.shift(); decoding++;
+      function finish(im) { decoding--; delete probes[job.url]; job.done(im); pumpDecode(); }
+      decodeNative(job.url).then(finish, function () { finish(null); });
+    }
+    pumpDecode(); return promise;
+  }
+  function improve(a, stage, base, current, extra, apply, done, priority) {
     var area = target(stage), initial = score(base, area);
-    if (!a || !current() || initial >= .97) return;
+    if (!a || !current() || initial >= .97) { if (done) done(); return; }
     var id = a.kind + ':' + a.id + ':' + String(a.title || '') + ':' + (a.year || '') + ':' + area.w + ':' + area.h;
-    pendingArt = function () {
+    var run = function () {
       if (!current()) return Promise.resolve();
       return cached(resolved, 32, id, function () {
         var best = null, tried = {};
@@ -163,15 +180,57 @@
         });
       }, current).then(function (im) { if (im && current() && score(im, area) > initial * 1.06) apply(im); });
     };
+    pendingArt.push({ run: run, done: done, order: ++requestOrder, priority: priority || function () { return 1; } });
+    pendingArt.sort(function (x, y) { return y.priority() - x.priority() || y.order - x.order; });
+    if (pendingArt.length > 2) { var dropped = pendingArt.pop(); if (dropped.done) dropped.done(true); }
     pumpArt();
   }
   function pumpArt() {
-    if (activeArt || !pendingArt) return;
-    var next = pendingArt; pendingArt = null; activeArt = true;
-    function done() { activeArt = false; pumpArt(); }
-    next().then(done, done);
+    if (activeArt || !pendingArt.length) return;
+    var next = pendingArt.shift(); activeArt = true;
+    function done() { activeArt = false; if (next.done) next.done(); pumpArt(); }
+    next.run().then(done, done);
+  }
+  function landscape(im) {
+    if (!im || im.w < 320 || im.h < 180) return false;
+    var aspect = im.w / im.h; return aspect >= 1.32 && aspect <= 3.2;
+  }
+  function prepare(a, extra, priority) {
+    var area = target('detail'), key = [a.kind, a.id, a.title, a.year, a.banner, a.cover, area.w, area.h].join('|');
+    for (var i = prepared.length - 1; i >= 0; i--) {
+      var previous = prepared[i];
+      if (previous.until < Date.now()) { prepared.splice(i, 1); previous.live = false; }
+      else if (previous.key === key) { previous.priority = priority; if (priority > 0 && previous.skipped) previous.retry(); return previous; }
+    }
+    var r = { key: key, priority: priority, live: true, best: null, waiting: [], until: Date.now() + 300000 };
+    prepared.push(r); if (prepared.length > 8) prepared.shift().live = false;
+    function notify() { if (r.finished || score(r.best, area) >= .97) r.waiting.slice().forEach(function (fn) { fn(); }); }
+    function take(im) { if (landscape(im) && score(im, area) > score(r.best, area)) r.best = im; notify(); }
+    function finished() { r.finished = r.baseDone && r.hdDone; notify(); }
+    var started = false, baseUrl = unique([a.banner, a.cover])[0];
+    function high() {
+      if (started || !r.live) return; started = true;
+      improve(a, 'detail', r.best || { url: baseUrl }, function () { return r.live; }, extra, take,
+        function (skipped) { r.skipped = !!skipped; r.hdDone = true; finished(); }, function () { return r.priority; });
+    }
+    r.retry = function () { started = r.skipped = r.hdDone = r.finished = false; high(); };
+    var grace = setTimeout(high, 100);
+    (baseUrl ? decode(baseUrl) : Promise.resolve(null)).then(function (im) {
+      clearTimeout(grace); if (!r.live) return;
+      r.baseDone = true; take(im); high(); finished();
+    });
+    return r;
+  }
+  // A visit receives exactly one decision. Later results update only the reusable preparation record.
+  function reveal(r, budget, callback) {
+    var live = true, deadline;
+    function detach() { var n = r.waiting.indexOf(select); if (n >= 0) r.waiting.splice(n, 1); clearTimeout(deadline); }
+    function select() { if (!live) return; live = false; detach(); callback(r.best); }
+    r.waiting.push(select);
+    deadline = setTimeout(select, r.finished || score(r.best, target('detail')) >= .97 ? 0 : budget);
+    return function () { live = false; detach(); };
   }
   root.PopcornArt = { unique: unique, lookup: lookup, matchesMetadata: matchesMetadata,
-    tileImages: tileImages, fitted: fitted, movieMeta: movieMeta, improve: improve,
+    tileImages: tileImages, fitted: fitted, movieMeta: movieMeta, improve: improve, prepare: prepare, reveal: reveal,
     better: function (a, b, stage) { var area = target(stage); return score(a, area) > score(b, area) * 1.06; } };
 }(window));

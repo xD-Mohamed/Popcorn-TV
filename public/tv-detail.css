@@ -19,6 +19,7 @@
   border-radius: .65rem; box-shadow: 0 .45rem 1.65rem rgba(0,0,0,.46);
 }
 .cinema-tv #detail[data-backdrop="yes"] #dCover, .cinema-tv #dHeroStage[data-preview-playing] #dCover { display: none; }
+.cinema-tv #detail[data-backdrop="pending"] #dCover { visibility: hidden; }
 .cinema-tv #detail[data-detail-pane="overview"] #dEpisodes,
 .cinema-tv #detail[data-detail-pane="episodes"] #dHeroStage,
 .cinema-tv #detail[data-detail-pane="episodes"] #dOptions,
@@ -94,5 +95,9 @@
   .cinema-tv #dEps .ep { width: 100%; }
   .cinema-tv #detail[data-kind="anime"] #dEps .ep { width: 49%; }
 }
-#dBackdropImage { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
-#dBackdropImage[data-fitted] { object-fit: scale-down; object-position: 77% center; }
+.detail-art-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; pointer-events: none; }
+.detail-art-layer[data-on] { z-index: 0; opacity: 1; }
+.detail-art-layer[data-leaving] { z-index: 1; opacity: 0; transition: opacity .52s ease-in-out; }
+.detail-art-layer img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.cinema-tv.lite .detail-art-layer { transition: none; }
+@media (prefers-reduced-motion: reduce) { .detail-art-layer[data-leaving] { transition: none; } }

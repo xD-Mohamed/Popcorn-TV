@@ -65,6 +65,28 @@ test('a movie upgrade deduplicates the Cinemeta request, uses matching IMDb artw
   art.improve({...a,title:'Unrelated film',year:1960},'detail',{w:300,h:450},()=>true,null,()=>assert.fail());
   await tick();assert.equal(images.length,1);
 });
+
+test('one decision per visit: late decoded HD warms the next reveal without replacing the current composition', async()=>{
+  let metadata;
+  const a={id:151807,kind:'anime',title:'Solo Leveling',banner:'https://s/fast'};
+  const {art,images}=decodedView(()=>new Promise(r=>{metadata=r;}),{'https://s/fast':[960,540],'https://s/hd':[1920,1080]});
+  const warm=art.prepare(a,null,3), shown=[];
+  await new Promise(resolve=>art.reveal(warm,15,im=>{shown.push(im.url);resolve();}));
+  assert.deepEqual(shown,['https://s/fast']);
+  metadata({mappings:{anilist_id:a.id},images:[{coverType:'Fanart',url:'https://s/hd'}]});await tick();
+  assert.equal(warm.best.url,'https://s/hd');assert.deepEqual(shown,['https://s/fast']);
+  const later=art.prepare(a,null,3);assert.equal(warm,later);
+  await new Promise(resolve=>art.reveal(later,720,im=>{shown.push(im.url);resolve();}));
+  assert.deepEqual(shown,['https://s/fast','https://s/hd']);assert.equal(images.length,2);
+});
+
+test('a portrait-only title commits a themed stage, and cancellation suppresses stale reveals',async()=>{
+  const {art}=decodedView(()=>({mappings:{anilist_id:1},images:[]}),{'https://s/portrait':[680,1000]});
+  const warm=art.prepare({kind:'anime',id:1,title:'Portrait only',cover:'https://s/portrait'},null,1);
+  const cancel=art.reveal(warm,30,()=>assert.fail('old visit painted'));cancel();
+  const result=await new Promise(resolve=>art.reveal(warm,30,resolve));
+  assert.equal(result,null);
+});
 test('secondary records with a conflicting release year and title cannot supply artwork', () => {
   const match = view().window.PopcornArt.matchesMetadata;
   const title = {id:'tt8014982',kind:'movie',title:'The Body',year:2026};
