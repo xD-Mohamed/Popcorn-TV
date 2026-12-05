@@ -153,7 +153,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
   function tname(a) { return a.titleRomaji && cardPref('ea_tlang', 'en') === 'romaji' ? a.titleRomaji : a.title; }
   function keyOf(a) { return (a.kind === 'movie' ? 'm:' : a.kind === 'tv' ? 't:' : 'a:') + a.id; }
   function slim(a) {
-    return { id: a.id, kind: isVid(a) ? a.kind : 'anime', mal: a.mal || null, title: a.title, titleRomaji: a.titleRomaji, cover: a.cover, coverSm: a.coverSm || null, banner: a.banner, color: a.color,
+    return { id: a.id, kind: isVid(a) ? a.kind : 'anime', mal: a.mal || null, title: a.title, titleRomaji: a.titleRomaji, titleEn: a.titleEn || null, cover: a.cover, coverSm: a.coverSm || null, banner: a.banner, color: a.color,
              description: (a.description || '').slice(0, 500), episodes: a.episodes, airedEpisodes: a.airedEpisodes || null, format: a.format, year: a.year, runtime: a.runtime || null, cast: a.cast || [],
              status: a.status, next: a.next ? { ep: a.next.ep, at: a.next.at } : null, genres: a.genres || [], synonyms: a.synonyms || [], score: a.score };
   }
@@ -480,6 +480,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     var p = el('div', 'poster');
     var img = el('img'); img.alt = '';
     c.__posterImage = img;
+    if (window.PopcornArabicTitles && isVid(a)) window.PopcornArabicTitles.track(a, retitle);   // an Egyptian work: its Arabic name (now if known, else when Wikidata answers)
     var label = tname(a) || '';
     p.setAttribute('data-title', label);
     var wide = extra && (extra.wide || extra.cont);
@@ -1358,6 +1359,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
       }
       var movie = isVid(a);
       var airTag = a.next && airBadgeOn() && a.next.at * 1000 - Date.now() < 4 * 86400000 ? '<span class="tag air">New episode ' + a.next.ep + ' ' + airIn(a.next.at) + '</span>' : '';
+      if (isVid(a) && window.PopcornArabicTitles) window.PopcornArabicTitles.track(a, retitle);
       $('heroTitle').textContent = tname(a);
       if (!UI_MODERN || ED_LITE) {                                                                // Compact metadata: one clean line, "Movie • Horror • 1h 35m • 2026 • IMDb 7.5"
         var parts = [movie ? (isTv(a) ? 'TV Show' : 'Movie') : 'Anime'].concat((a.genres || []).slice(0, 2), [movie ? runtimeOf(a.runtime) : overviewEpisodeLabel(a), a.year]).filter(Boolean);
@@ -1371,8 +1373,8 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
         [a.format, a.year, movie ? a.runtime : overviewEpisodeLabel(a)].filter(Boolean).map(esc).map(function (x) { return '<span>' + x + '</span>'; }).join('') +
         (movie ? '' : '<span class="tag">ENG SUB</span>');
       }
-      $('heroLogo').className = 'hidden'; $('heroTitle').style.visibility = '';
-      if ((UI_MODERN || UI_CINE) && isVid(a)) extraFor(a).then(function (x) { if (!x || !x.logo || state.hero[state.heroIdx] !== a) return; var lg = $('heroLogo'); lg.onload = function () { if (state.hero[state.heroIdx] === a) { lg.className = ''; $('heroTitle').style.visibility = 'hidden'; } }; lg.src = x.logo; });
+      $('heroLogo').className = 'hidden'; $('heroTitle').style.visibility = '';   // the logo below spells the English name: not drawn for an Egyptian work under its Arabic name
+      if ((UI_MODERN || UI_CINE) && isVid(a)) extraFor(a).then(function (x) { if (!x || !x.logo || state.hero[state.heroIdx] !== a || arabicName(a)) return; var lg = $('heroLogo'); lg.onload = function () { if (state.hero[state.heroIdx] === a) { lg.className = ''; $('heroTitle').style.visibility = 'hidden'; } }; lg.src = x.logo; });
       $('heroDesc').textContent = cleanSynopsis(a.description);
       var p = progOf(a);
       $('heroPlay').innerHTML = ic('play') + (isTv(a) ? (p ? 'Continue ' + epLabel(a, p.ep) : 'Play S1 E1') : movie ? (p ? 'Resume' : 'Play Movie') : (p ? 'Continue EP ' + p.ep : 'Play EP 1'));
@@ -1780,6 +1782,8 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
       if (p) p.setAttribute('data-title', name);
     }
     if (state.view === 'detail' && list.indexOf(state.anime) >= 0) { $('dTitle').textContent = tname(state.anime); $('dLogo').className = 'hidden'; $('dTitle').style.display = ''; }
+    var h = state.hero && state.hero[state.heroIdx];
+    if (h && list.indexOf(h) >= 0 && $('heroTitle')) { $('heroTitle').textContent = tname(h); if ($('heroLogo')) $('heroLogo').className = 'hidden'; $('heroTitle').style.visibility = ''; }
   }
   function arabicName(a) { return !!(a && window.PopcornArabicTitles && window.PopcornArabicTitles.isArabic(a.title)); }
   function paintSearchStatus(s) {
@@ -1809,7 +1813,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
         if (s !== searchSession) return;
         var list = params.action === 'movies_home' ? (d.rows[0] ? d.rows[0].items : []) : d.results;
         if (!AT) { addSearchResults(s, source, list); return; }
-        return AT.localize(list, retitle).then(function () { if (s === searchSession) addSearchResults(s, source, list); });
+        return AT.localize(list, retitle, s.q ? 6 : 0).then(function () { if (s === searchSession) addSearchResults(s, source, list); });   // a search: also match Egyptian titles by name
       }).catch(function () {
         if (s === searchSession) s.failed.push(source);
       }).then(function () {
@@ -2051,7 +2055,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     }
     clearCards($('dMore'));
     $('dTitle').textContent = tname(group[0] || a);
-    if (isVid(a) && window.PopcornArabicTitles) window.PopcornArabicTitles.localize([a], retitle).then(function () { if (arabicName(a)) retitle([a]); });
+    if (isVid(a) && window.PopcornArabicTitles) window.PopcornArabicTitles.localize([a], retitle, 1).then(function () { if (arabicName(a)) retitle([a]); });
     paintTitleMetadata(a);
     paintGenres(a); paintExtra(a);
     $('dBack').innerHTML = ic('back') + 'Back';
@@ -4383,7 +4387,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
   // Look up the next episode's stream while this one plays, so "next episode" starts instantly
   function movieSourceParams(a, ep, startAt) {
     return ext({ action: 'movie_sources', via: isTv(a) && state.mvia === 'archive' ? 'auto' : state.mvia || 'auto',
-      id: a.id, title: a.title, year: a.year || '', quality: state.mq !== 'auto' ? state.mq : '',
+      id: a.id, title: a.titleEn || a.title, year: a.year || '', quality: state.mq !== 'auto' ? state.mq : '',   // sources are searched by the English name
       t: startAt > 5 ? Math.floor(startAt) : '', addons: addonsParam(), cinepro: cineproUrl(), p2p: p2pOn() && p2pServer() ? 1 : 0 },
       isTv(a) ? { type: 'series', s: tvS(ep), e: tvE(ep) } : {});
   }
