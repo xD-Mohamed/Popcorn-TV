@@ -80,12 +80,59 @@ test('one decision per visit: late decoded HD warms the next reveal without repl
   assert.deepEqual(shown,['https://s/fast','https://s/hd']);assert.equal(images.length,2);
 });
 
-test('a portrait-only title commits a themed stage, and cancellation suppresses stale reveals',async()=>{
+test('a portrait-only title retains its decoded poster, and cancellation suppresses stale reveals',async()=>{
   const {art}=decodedView(()=>({mappings:{anilist_id:1},images:[]}),{'https://s/portrait':[680,1000]});
   const warm=art.prepare({kind:'anime',id:1,title:'Portrait only',cover:'https://s/portrait'},null,1);
   const cancel=art.reveal(warm,30,()=>assert.fail('old visit painted'));cancel();
   const result=await new Promise(resolve=>art.reveal(warm,30,resolve));
-  assert.equal(result,null);
+  assert.deepEqual([result.url,result.w,result.h,result.poster],['https://s/portrait',680,1000,true]);
+});
+
+test('a broken banner and cover fall through to the supplied smaller poster',async()=>{
+  const {art,images}=decodedView(()=>({}),{'https://s/small':[300,450]});
+  const r=art.prepare({kind:'anime',id:7,title:'Example',banner:'https://s/broken',cover:'https://s/bad',coverSm:'https://s/small'},null,2);
+  const result=await new Promise(resolve=>art.reveal(r,100,resolve));
+  assert.deepEqual(images.slice(0,3),['https://s/broken','https://s/bad','https://s/small']);
+  assert.equal(result.url,'https://s/small');assert.equal(result.poster,true);
+});
+
+test('episode rows prefer an available still and otherwise use art from their own title',()=>{
+  const getArt=main.slice(main.indexOf('  function episodeArt('),main.indexOf('  function renderEpisodes('));
+  const a={kind:'anime',id:3,title:'Example',cover:'https://s/poster'}, calls=[];
+  function el(tag,cls){return {tag,cls,children:[],appendChild(x){this.children.push(x);},querySelector(s){return this.children.find(x=>x.tag===s)||null;},setAttribute(){}};}
+  const ctx={window:{PopcornArt:{tileImages:t=>[t.banner,t.cover]}}, state:{anime:a},el,esc:String,
+    isTv:t=>t.kind==='tv',epLabel:()=>'',ic:()=>'', titleImage:(img,title,urls)=>calls.push({title,urls:Array.from(urls).filter(Boolean)})};
+  vm.createContext(ctx);vm.runInContext(getArt,ctx);
+  const row=ctx.episodeRow(a,1,{e:1},null,{});
+  assert.equal(row.__art.children.length,1);assert.deepEqual(calls[0],{title:a,urls:['https://s/poster']});
+  ctx.episodeArt(row,{e:1,thumbnail:'https://s/still'});assert.deepEqual(calls[1].urls,['https://s/still','https://s/poster']);
+  ctx.episodeArt(row,{e:1,thumbnail:'https://s/still'});assert.equal(calls.length,2);
+});
+
+test('an empty stage recovers once from verified AniList metadata, but a late HD answer cannot repaint it',async()=>{
+  let releaseArtwork, releaseFanart;
+  const {art,images}=decodedView(url=>url.includes('graphql')?new Promise(r=>{releaseArtwork=r;}):new Promise(r=>{releaseFanart=r;}),
+    {'https://s/recovered':[460,690],'https://s/hd':[1920,1080]});
+  const r=art.prepare({kind:'anime',id:51,title:'Test',year:2023,banner:'https://s/broken'},null,3), visits=[];
+  await new Promise(resolve=>art.reveal(r,8,im=>{visits.push(im?.url||null);resolve();},im=>visits.push(im.url)));
+  assert.deepEqual(visits,[null]);
+  releaseArtwork({data:{Media:{id:51,seasonYear:2023,title:{english:'Test'},coverImage:{extraLarge:'https://s/recovered'}}}});
+  await tick();assert.deepEqual(visits,[null,'https://s/recovered']);
+  releaseFanart({mappings:{anilist_id:51},images:[{coverType:'Fanart',url:'https://s/hd'}]});await tick();
+  assert.deepEqual(visits,[null,'https://s/recovered']);assert.equal(r.best.url,'https://s/hd');
+  assert.equal(images.filter(u=>u==='https://s/recovered').length,1);
+});
+
+test('canceling after the placeholder or receiving a different anime ID never paints late artwork',async()=>{
+  for(const pass of ['cancel','wrong ID']) {
+    let release;const {art,images}=decodedView(url=>url.includes('graphql')?new Promise(r=>{release=r;}):{},
+      {'https://s/poster':[460,690]});
+    const r=art.prepare({kind:'anime',id:52,title:'Example'},null,3), seen=[];
+    let cancel;await new Promise(resolve=>{cancel=art.reveal(r,8,im=>{seen.push(im);resolve();},im=>seen.push(im));});
+    if(pass==='cancel')cancel();
+    release({data:{Media:{id:pass==='cancel'?52:999,coverImage:{large:'https://s/poster'}}}});await tick();
+    assert.deepEqual(seen,[null]);if(pass==='wrong ID')assert.deepEqual(images,[]);
+  }
 });
 test('secondary records with a conflicting release year and title cannot supply artwork', () => {
   const match = view().window.PopcornArt.matchesMetadata;

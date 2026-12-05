@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8');
 const functions = main.slice(main.indexOf('  function parseVtt('), main.indexOf('  // ---- Embeds with a documented'));
 const overlay = main.slice(main.indexOf('  function renderSubs('), main.indexOf('  function startSubLoop('));
+const syncRow = main.match(/  function subtitleSyncRow\(\) \{[\s\S]*?\r?\n  \}/)[0];
 const ar = 'أنا هنا الآن. هل أنت بخير؟ لماذا لم تخبرني بهذا الأمر؟';
 const fa = 'من اين كار را در خانه انجام دادم. شما بايد از من كمك بخواهيد.';
 const subtitles = text => 'WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n' + text + '\n';
@@ -22,7 +23,7 @@ function player(fetch, preferences = {}) {
     $: () => box, requestAnimationFrame() {}, hideOverlay: () => false, video: { currentTime: 2 },
   };
   vm.createContext(scope);
-  vm.runInContext(functions + overlay, scope);
+  vm.runInContext(functions + overlay + syncRow, scope);
   scope.state.os = scope.newOs(scope.osKey());
   return scope;
 }
@@ -110,7 +111,7 @@ test('independent Arabic catalogue uses mapped episode numbers and deduplicates 
   const requested = [];
   const p = player(async url => {
     requested.push(url);
-    if (url.includes('ani.zip')) return res({ mappings: { type: 'TV', imdb_id: 'tt21209876' }, episodes: { 1: { seasonNumber: 2, episodeNumber: 1 } } });
+    if (url.includes('ani.zip')) return res({ mappings: { anilist_id: 176496, type: 'TV', imdb_id: 'tt21209876' }, episodes: { 1: { seasonNumber: 2, episodeNumber: 1 } } });
     if (url.includes('/search/')) return res([{ IDSubtitleFile: '12345', SubLanguageID: 'ara' }, { IDSubtitleFile: '67890', SubLanguageID: 'ara' }]);
     return res(subtitles(ar));
   });
@@ -132,4 +133,86 @@ test('a failed preferred file times out and falls through even on an engine with
   p.subSetStream([{ lang: 'ar', url: 'hung' }, { lang: 'ara', url: 'next' }]);
   await p.subAuto();
   assert.equal(p.state.os.items[p.state.os.idx].url, 'next');
+});
+
+test('renders spoken Arabic from ASS served as SubRip, with centiseconds, commas, line breaks and harmless overrides', async () => {
+  const script = String.raw`[Script Info]
+Title: Sample
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Comment: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,ignore
+Dialogue: 0,0:00:01.25,0:00:05.70,Default,,0,0,0,,{\an8\i1}أنا هنا, الآن\Nهل أنت بخير؟
+Dialogue: 1,0:00:01.25,0:00:05.70,Default,,0,0,0,,{\bord1}أنا هنا, الآن\Nهل أنت بخير؟
+Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\p1}m 0 0 l 100 100
+Dialogue: 0,0:00:02.00,0:00:03.00,OP1 - ARA,,0,0,0,,كلمات الأغنية
+[Fonts]
+Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,,not an event`;
+  const p = player(async () => res(script));
+  p.addOsTracks(p.state.os,[{lang:'ara',url:'ssa-with-srt-mime'}]);
+  await p.subAuto(); p.renderSubs();
+  assert.equal(p.state.os.cues.length,1);
+  assert.equal(p.state.os.cues[0].s,1.25); assert.equal(p.state.os.cues[0].e,5.7);
+  assert.equal(p.$().textContent,'أنا هنا, الآن\nهل أنت بخير؟'); assert.equal(p.$().dir,'rtl');
+  const reordered=p.parseVtt('[Events]\nFormat: Start, Text, Style, End\nDialogue: 0:01:02.30,one,two,Default,0:01:03.00');
+  assert.equal(reordered[0].text,'one,two'); assert.equal(reordered[0].s,62.3);
+  const persian = script.replaceAll('أنا هنا, الآن\\Nهل أنت بخير؟',fa);
+  const other=player(async()=>res(persian));
+  other.addOsTracks(other.state.os,[{lang:'ara',url:'persian-with-arabic-lyrics'}]);
+  await other.subAuto(); assert.equal(other.state.os.idx,-1);
+});
+
+test('uses official v3 only as a bounded exact-episode fallback and rejects wrong series or season rows', async () => {
+  const urls=[];
+  const p=player(async url=>{
+    urls.push(url);
+    if(url.includes('ani.zip')) return res({mappings:{anilist_id:139587,type:'TV',imdb_id:'tt15483602'},episodes:{1:{seasonNumber:1,episodeNumber:1}}});
+    if(url.includes('rest.opensubtitles')) return res([
+      {SubLanguageID:'ara',IDSubtitleFile:'321',SeriesIMDBParent:'10000000',SeriesSeason:'1',SeriesEpisode:'1'},
+      {SubLanguageID:'ara',IDSubtitleFile:'322',SeriesIMDBParent:'15483602',SeriesSeason:'2',SeriesEpisode:'1'}]);
+    if(url.includes('opensubtitles-v3.strem.io')) return res({subtitles:[{lang:'per',url:'https://example.test/fa'},
+      {lang:'ara',url:'https://example.test/ar'}]});
+    return res(subtitles(ar));
+  });
+  p.state.anime={id:139587,kind:'anime'}; p.state.os=p.newOs(p.osKey()); p.api=async()=>({subtitles:[]});
+  p.osFetchList(); await new Promise(r=>setImmediate(r)); p.osFetchList(); await new Promise(r=>setImmediate(r));
+  assert.equal(p.state.os.items[p.state.os.idx].url,'https://example.test/ar');
+  assert.equal(urls.filter(x=>x.includes('opensubtitles-v3.strem.io/subtitles/series/tt15483602%3A1%3A1.json')).length,1);
+  assert.ok(!urls.some(x=>/file\/32[12]|\/fa$/.test(x)));
+  const bad=player(async()=>res({mappings:{anilist_id:123,type:'TV',imdb_id:'tt15483602'},episodes:{1:{seasonNumber:1,episodeNumber:1}}}));
+  assert.equal(await bad.subtitleTarget({id:139587,kind:'anime'},1),null);
+});
+
+test('late full stream dialogue selects the matching Arabic release and calibrates offset and drift', async () => {
+  const ref=dialogueTimings(372,270), wrong=dialogueTimings(873,250), rate=25/24, off=21.5, requested=[];
+  const p=player(async url=>{
+    requested.push(url);
+    const cues=url==='good' ? ref.map(c=>({...c,s:c.s*rate+off,e:c.e*rate+off})) : url==='wrong' ? wrong : url==='short' ? ref.slice(0,2) : ref;
+    return res('WEBVTT\n\n'+Array.from(cues,c=>p.vttTime(c.s)+' --> '+p.vttTime(c.e)+'\n'+(url==='good'||url==='wrong'?ar:'Reference dialogue.')).join('\n\n'));
+  });
+  p.addOsTracks(p.state.os,[{lang:'ara',url:'wrong'},{lang:'ara',url:'good'}]);
+  await p.subAuto(); assert.equal(p.state.os.items[p.state.os.idx].url,'wrong');
+  p.subSetStream([{lang:'en',label:'English forced signs only',url:'skip'},{lang:'en',label:'English',url:'short'},
+    {lang:'ja',label:'Japanese',url:'reference'}]);
+  await p.subAuto();
+  const o=p.state.os;
+  assert.equal(o.items[o.idx].url,'good'); assert.ok(!requested.includes('skip'));
+  assert.ok(Math.abs(o.off-off)<.12 && Math.abs(o.rate-rate)<.00001);
+  const calibrated=o.off; p.subtitleSyncRow().change(1);
+  assert.equal(o.off,Math.round((calibrated+.5)*10)/10);
+  await p.subAuto(); assert.ok(o.timingEdited);
+});
+
+test('explicit Arabic file can auto-align but manual timing wins over a late reference', async () => {
+  const ref=dialogueTimings(948,230);
+  let finish;
+  const p=player(url=>{
+    const t=ref.map(c=>p.vttTime(c.s+(url==='chosen'?5:0))+' --> '+p.vttTime(c.e+(url==='chosen'?5:0))+'\n'+(url==='chosen'?ar:'Reference.'));
+    const response=res('WEBVTT\n\n'+t.join('\n\n'));
+    return url==='ref'?new Promise(r=>{finish=()=>r(response);}):Promise.resolve(response);
+  });
+  p.subSetStream([{lang:'en',url:'ref'}]); p.addOsTracks(p.state.os,[{lang:'ar',url:'chosen'}]);
+  p.state.os.userPick=true;
+  const work=p.subSelect(1,true); await new Promise(r=>setImmediate(r));
+  p.subtitleSyncRow().change(-1); finish(); await work;
+  assert.equal(p.state.os.items[p.state.os.idx].url,'chosen'); assert.equal(p.state.os.off,-.5);
 });

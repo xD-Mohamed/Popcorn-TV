@@ -5,13 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-test('Torrentio, Comet and Peerflix are preinstalled, on by default, switchable', () => {
+test('Torrentio and Peerflix remain switchable, and rate-limited public Comet is no longer preinstalled', () => {
   const m = read('public/main.js');
   assert.ok(m.includes('https://torrentio.strem.fun/qualityfilter=480p,720p,other/manifest.json'));
   assert.ok(m.includes('https://addon.peerflix.mov/manifest.json'));
-  const c = m.match(/https:\/\/comet\.elfhosted\.com\/([^/']+)\/manifest\.json/);
-  assert.ok(c); const cfg = JSON.parse(Buffer.from(c[1], 'base64').toString());
-  assert.strictEqual(cfg.removeTrash, true);
+  assert.ok(!m.includes('https://comet.elfhosted.com/'));
   assert.ok(/function preState\(id\)[^}]*'on'/.test(m) && /already preinstalled/.test(m));
 });
 

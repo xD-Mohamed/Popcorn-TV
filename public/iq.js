@@ -15,9 +15,9 @@
   'use strict';
 
   var VERSION = 1;
-  var DEFAULT_ORDER = ['animex', 'anikoto', 'animeyubi', 'aniwaves'];
-  // Starting preference when nothing has been observed yet (user reports from Samsung TVs). Real outcomes outweigh it after a few samples.
-  var PRIOR = { animex: 0.2, anikoto: 0.12, animeyubi: 0.06, aniwaves: 0 };
+  var DEFAULT_ORDER = ['animex', 'animeyubi', 'anikoto', 'aniwaves'];
+  // Use the faster backend routes first on a fresh device. Measured playback outweighs this starting preference.
+  var PRIOR = { animex: 0.2, animeyubi: 0.12, anikoto: 0.06, aniwaves: 0 };
   var MAX_EVENTS = 16;                     // recent events kept per source
   var HALF_LIFE = 24 * 3600 * 1000;        // evidence loses half its weight per day
   var KEEP_MS = 7 * 24 * 3600 * 1000;      // events older than this are dropped

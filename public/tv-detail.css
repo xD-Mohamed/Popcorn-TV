@@ -79,6 +79,7 @@
 .cinema-tv .episode-body small { color: #bfc0c6; margin-top: .15rem; font-weight: 460; font-size: .85rem; }
 .cinema-tv .episode-art { flex: none; width: 6.4rem; height: 3.6rem; overflow: hidden; position: relative; margin-right: .85rem; border-radius: .3rem; background: #2b2c33; }
 .cinema-tv .episode-art img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+.cinema-tv #detail[data-kind="anime"] .episode-art { width: 3.7rem; height: 2.3rem; margin-right: .65rem; }
 .cinema-tv .episode-art span { display: flex; height: 100%; align-items: center; justify-content: center; color: #d6d4d5; font-weight: 550; }
 .cinema-tv .episode-indicator { flex: none; margin-left: .55rem; font-size: .85rem; color: #e9afa6; }
 .cinema-tv #dCast { margin: 1.5rem 0; max-width: 100%; }
@@ -99,5 +100,6 @@
 .detail-art-layer[data-on] { z-index: 0; opacity: 1; }
 .detail-art-layer[data-leaving] { z-index: 1; opacity: 0; transition: opacity .52s ease-in-out; }
 .detail-art-layer img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.detail-art-layer[data-poster] img { position: absolute; right: 5%; top: 7%; width: 50%; height: 86%; object-fit: scale-down; object-position: center; }
 .cinema-tv.lite .detail-art-layer { transition: none; }
 @media (prefers-reduced-motion: reduce) { .detail-art-layer[data-leaving] { transition: none; } }

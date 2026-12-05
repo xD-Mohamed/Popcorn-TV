@@ -44,8 +44,8 @@
 }
 .cinema-tv #phud #pMainToggle .ic { width: 3.1rem; height: 3.1rem; }
 .cinema-tv #player #skipBtn {
-  top: calc(50% - 7.3rem); bottom: auto; left: 50%; right: auto;
-  transform: translateX(-50%); animation: none; white-space: nowrap;
+  top: auto; bottom: 4.85rem; left: auto; right: 2.45rem;
+  transform: none; animation: none; white-space: nowrap;
 }
 .cinema-tv #phud #pCenter {
   position: absolute; top: calc(50% + 3.75rem); left: 8%; right: 8%;
@@ -126,6 +126,7 @@
   .cinema-tv #seekBar, .cinema-tv #seekBar:after, .cinema-tv #skipBtn { transition: none; }
 }
 @media (max-width: 720px) {
+  .cinema-tv #player #skipBtn { bottom: 4.2rem; right: 1rem; }
   .cinema-tv #phud .ptop { margin: 1rem 1rem 0; }
   .cinema-tv #phud #pTopActions { right: 1rem; top: 1rem; }
   .cinema-tv #phud .pbottom { left: 1rem; right: 1rem; bottom: 1rem; }

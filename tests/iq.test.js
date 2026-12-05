@@ -103,7 +103,7 @@ test('labels: Recommended (best, healthy), Reliable, Unreliable', () => {
 test('ordering is stable: small differences keep the default order', () => {
   const { iq } = make();
   iq.recordPlay('animex', true, 3000); iq.recordPlay('anikoto', true, 2900); iq.recordPlay('animeyubi', true, 3000);
-  assert.deepEqual(iq.order(KEYS).slice(0, 3), ['animex', 'anikoto', 'animeyubi']);
+  assert.deepEqual(iq.order(KEYS).slice(0, 3), ['animex', 'animeyubi', 'anikoto']);
 });
 
 test('recordTrace consumes the backend trace (ok / fail / timeout / absent / cancelled)', () => {

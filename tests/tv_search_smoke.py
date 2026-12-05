@@ -88,17 +88,17 @@ class Catalog(SimpleHTTPRequestHandler):
         elif action == "movie_sources" and params.get("id") == "tt0009125":
             data = {"mode":"embed", "embeds":[{"key":"vidcore","name":"VidCore",
                     "url":f"http://127.0.0.1:{self.server.server_port}/fixture-provider"}],"skip":{"ed":{"start":85,"end":97}}}
+        elif action == "movie_sources" and params.get("id") == "tt0009126":
+            provider = f"http://127.0.0.1:{self.server.server_port}/fixture-provider"
+            data = {"mode": "direct", "url": "https://elfhosted.com/assets/public-rate-limit-exceeded.mp4",
+                    "embeds": [{"url": provider + "?source=first", "name": "First", "key": "first"},
+                               {"url": provider + "?source=second", "name": "Second", "key": "second"}]}
         elif action in ("sources", "movie_sources") and params.get("id") in ("9123", "tt0009123", "9124", "tt0009124"):
             data = {"url": f"http://127.0.0.1:{self.server.server_port}/fixture-media.wav", "mp4": True}
             if params.get("id") in ("9124","tt0009124"):
                 data["skip"] = {"ed":{"start":85,"end":97}}
             elif action == "sources" and params.get("ep") in ("1", "2"):
                 data["skip"] = {"op": {"start": 10, "end": 20}, "ed": {"start": 89, "end": 84}}
-        elif action == "skip" and params.get("mal") == "9123":
-            if params.get("ep") == "2":
-                time.sleep(.7)
-            if params.get("ep") in ("1", "2"):
-                data = {"recap": {"start": 30, "end": 38}}
         body = json.dumps(data).encode()
         try:
             self.send_response(status)
@@ -285,6 +285,24 @@ def run(page, server):
 
 
 def check_player(page):
+    skip_requests, delayed_skips = [], []
+    def skip_metadata(route):
+        url = urlsplit(route.request.url)
+        params = parse_qs(url.query)
+        episode = int(url.path.rsplit("/",1)[1])
+        assert set(params["types"]) == {"op","ed","recap"} and float(params["episodeLength"][0]) == 100
+        skip_requests.append(episode)
+        if episode == 2 and not delayed_skips:
+            delayed_skips.append(route)
+            return
+        results = [
+            {"skipType":"recap", "episodeLength":80, "interval":{"startTime":0,"endTime":8}},
+            {"skipType":"recap", "episodeLength":100, "interval":{"startTime":30,"endTime":38}},
+            {"skipType":"op", "episodeLength":100, "interval":{"startTime":40,"endTime":50}},
+            {"skipType":"ed", "episodeLength":100, "interval":{"startTime":2,"endTime":97}}
+        ] if episode == 1 else []
+        route.fulfill(headers={"Access-Control-Allow-Origin":"*"}, json={"found":bool(results),"results":results})
+    page.route("https://api.aniskip.com/v2/skip-times/9123/**", skip_metadata)
     def wait(js):
         page.wait_for_function(js)
 
@@ -310,13 +328,17 @@ def check_player(page):
 
     page.evaluate("EA.store.set('ea_autoskip', false)")
     play(1)
-    wait("EA.state.skip.op && EA.state.skip.recap")
-    assert not page.evaluate("EA.state.skip.ed")
+    wait("EA.state.skip.op && EA.state.skipFallback.recap")
+    assert not page.evaluate("EA.state.skip.ed || EA.state.skipFallback.ed")
+    assert page.evaluate("EA.state.skipFallback.recap.episodeLength") == 100
     at(9)
     assert not page.locator("#skipBtn").is_visible()
     at(10)
     focused("skip")
     assert "Skip Intro" in page.locator("#skipBtn").inner_text() and page.evaluate("EA.video.currentTime < 11")
+    button, bar = page.locator("#skipBtn").bounding_box(), page.locator("#phud .pbottom").bounding_box()
+    assert abs(button["x"]+button["width"] - bar["x"]-bar["width"]) <= 2
+    assert 0 < bar["y"] - (button["y"] + button["height"]) < page.viewport_size["height"] * .05
     page.keyboard.press("ArrowDown")
     focused("toggle")
     at(12)
@@ -361,8 +383,12 @@ def check_player(page):
     at(10)
     focused("skip")
     play(3)
+    for route in delayed_skips:
+        route.fulfill(headers={"Access-Control-Allow-Origin":"*"}, json={"results":[
+            {"skipType":"recap","episodeLength":100,"interval":{"startTime":5,"endTime":25}}]})
     page.wait_for_timeout(850)
-    assert not page.evaluate("EA.state.skip.op || EA.state.skip.recap || EA.state.skipActive")
+    assert not page.evaluate("EA.state.skip.op || EA.state.skipFallback.recap || EA.state.skipActive")
+    assert skip_requests[:3] == [1,2,3]
     assert not page.locator('[data-act="next"]').is_visible()
     page.evaluate("EA.store.set('ea_autoskip', true)")
     play(1)
@@ -447,6 +473,32 @@ def check_player(page):
     focused("menu")
     assert not page.locator("#pmenu").is_visible()
     print("Solid orange selection, white glyphs and labels, restricted glass, idle fade and pointer reveal passed")
+
+
+def check_provider_fallback(page):
+    attempted = []
+    def record(request):
+        if "public-rate-limit-exceeded" in request.url:
+            attempted.append(request.url)
+    page.on("request", record)
+    try:
+        page.evaluate("""() => {
+            const a = {id:'tt0009126',kind:'movie',title:'Provider fallback fixture'};
+            EA.openDetail(a); EA.play(a,1,0);
+        }""")
+        page.wait_for_function("""EA.state.embed && EA.state.cin.live &&
+            document.getElementById('embedFrame').src.endsWith('source=first')""")
+        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{
+            source:document.getElementById('embedFrame').contentWindow, origin:location.origin,
+            data:{type:'PLAYER_EVENT',data:{event:'error'}}
+        }))""")
+        page.wait_for_function("""EA.state.embed && EA.state.cin.live &&
+            document.getElementById('embedFrame').src.endsWith('source=second')""")
+        assert not attempted
+        page.evaluate("EA_key(413)")
+    finally:
+        page.remove_listener("request", record)
+    print("Provider notice rejected before loading; hosted playback error advances automatically")
 
 
 def check_credits(page):
@@ -585,6 +637,7 @@ if __name__ == "__main__":
             check_player(page)
             check_samsung_return(page)
             check_credits(page)
+            check_provider_fallback(page)
             assert not errors, errors
             browser.close()
     finally:

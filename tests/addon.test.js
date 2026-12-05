@@ -2,7 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const movies = require('../lib/movies');
+const PopcornStreamHealth = require('../public/stream-health');
 
 test('add-on address: manifest suffix and stremio:// are normalised, private hosts refused', () => {
   assert.strictEqual(movies.addonBase('stremio://a.example/cfg/manifest.json'), 'https://a.example/cfg');
@@ -19,6 +22,51 @@ test('stream choice: plays-anywhere files first, 1080p default, honours a wanted
   assert.ok(r('1080p', 'https://x/a.m3u8') > r('1080p CAM', 'https://x/a.m3u8'));
 });
 
+test('TV rejects a relayed ElfHosted notice and falls back without changing saved add-ons', async () => {
+  const code = fs.readFileSync(require.resolve('../public/main.js'), 'utf8');
+  const request = code.slice(code.indexOf('  function requestMovieSources('), code.indexOf('  function sourceParams('));
+  const notice = { mode: 'direct', url: 'https://backend.example/api?action=proxy&url=' + encodeURIComponent('https://elfhosted.com/assets/public-rate-limit-exceeded.mp4') };
+  assert.ok(PopcornStreamHealth.providerNotice(notice));
+  assert.ok(!PopcornStreamHealth.providerNotice({ url: 'https://cdn.example/public-limit.mp4', name: 'Comet 1080p' }));
+  const calls = [];
+  const fallback = { mode: 'embed', embeds: [{ url: 'https://provider.example/movie' }] };
+  const saved = { addons: 'configured add-ons', via: 'auto' };
+  const ctx = { state: { token: 5 }, PopcornStreamHealth, ext: Object.assign, debridHdr: () => undefined,
+    movieSourceParams: () => ({ ...saved }), api: async params => { calls.push({ ...params }); return calls.length === 1 ? notice : fallback; } };
+  vm.createContext(ctx); vm.runInContext(request, ctx);
+  assert.strictEqual(await ctx.requestMovieSources({}, 1, 0, 5), fallback);
+  assert.strictEqual(calls[0].addons, saved.addons);
+  assert.strictEqual(calls[1].addons, '');
+  assert.strictEqual(calls[1].p2p, 0);
+  assert.strictEqual(saved.addons, 'configured add-ons');
+  calls.length = 0;
+  assert.strictEqual(await ctx.requestMovieSources({}, 1, 0, 4), notice);
+  assert.strictEqual(calls.length, 1);
+  calls.length = 0;
+  notice.embeds = fallback.embeds;
+  assert.strictEqual((await ctx.requestMovieSources({}, 1, 0, 5)).embeds, fallback.embeds);
+  assert.strictEqual(calls.length, 1);
+});
+
+test('a hosted playback failure advances once in Auto and keeps the current position', () => {
+  const code = fs.readFileSync(require.resolve('../public/main.js'), 'utf8');
+  const source = code.slice(code.indexOf('  function hostedFailure('), code.indexOf('  // Hosted players run WITHOUT'));
+  const calls = [];
+  const state = { mvia: 'auto', embeds: [{ name: 'One' }, { name: 'Two', url: 'https://next.example' }],
+    embedIdx: 0, cin: { t: 115 }, embedResume: 0 };
+  const ctx = { state, srvName: name => name, toast() {}, hideEmbed: () => calls.push('hide'),
+    showPlayFail: (reason, at) => calls.push([reason, at]), startEmbed: url => calls.push(url) };
+  vm.runInNewContext(source, ctx);
+  ctx.hostedFailure('failed');
+  assert.deepStrictEqual(calls, ['https://next.example']);
+  assert.strictEqual(state.embedResume, 115);
+  ctx.hostedFailure('failed');
+  assert.deepStrictEqual(calls.slice(1), ['hide', ['failed', 115]]);
+  state.embedIdx = 0; state.mvia = 'cinesrc'; calls.length = 0;
+  ctx.hostedFailure('failed');
+  assert.deepStrictEqual(calls, ['hide', ['failed', 115]]);
+});
+
 const realFetch = global.fetch;
 function stubNet() {                                   // Cinemeta / archive.org answers are canned: this test is about the add-on
   global.fetch = (u, o) => /127\.0\.0\.1/.test(String(u)) ? realFetch(u, o)
@@ -30,7 +78,10 @@ test('sources(): add-on stream becomes the direct file; movie and episode addres
   const srv = http.createServer((req, res) => {
     seen.push(req.url); res.setHeader('content-type', 'application/json');
     if (/tt0000001/.test(req.url)) return res.end(JSON.stringify({ streams: [{ infoHash: 'abc' }, { url: 'https://x/a.mp4', behaviorHints: { notWebReady: true } }] }));
-    res.end(JSON.stringify({ streams: [{ name: 'Add 720p', url: 'https://cdn.example/m720.mp4' }, { name: 'Add 1080p', url: 'https://cdn.example/m1080.mp4', subtitles: [{ url: 'https://s.example/e.vtt', lang: 'eng' }],
+    res.end(JSON.stringify({ streams: [
+      { name: 'Comet 1080p', url: 'https://elfhosted.com/assets/public-rate-limit-exceeded.mp4' },
+      { name: '1080p', description: 'MediaFusion public rate-limit exceeded 🐢', url: 'https://cdn.example/notice.mp4' },
+      { name: 'Add 720p', url: 'https://cdn.example/m720.mp4' }, { name: 'Add 1080p', url: 'https://cdn.example/m1080.mp4', subtitles: [{ url: 'https://s.example/e.vtt', lang: 'eng' }],
       behaviorHints: { proxyHeaders: { request: { Referer: 'https://r.example/' } } } }, { infoHash: 'zzz' }] }));
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));

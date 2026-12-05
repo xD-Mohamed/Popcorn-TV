@@ -7,7 +7,7 @@
     return /^https:\/\//i.test(url) || /^http:\/\/(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?\//i.test(url);
   }
   function choices(data, video) {
-    if (!data || data.mode === 'embed' || data.mode === 'p2p') return [];
+    if (!data || data.mode === 'embed' || data.mode === 'p2p' || (window.PopcornStreamHealth && PopcornStreamHealth.providerNotice(data))) return [];
     var items = (data.qualities || []).slice();
     if (data.url) items.push({ url: data.url, type: data.type, height: data.height, bitrate: data.bitrate, label: data.quality });
     var ranked = items.map(function (q) {
@@ -231,7 +231,7 @@
         if (!target) return null;
         return Promise.resolve(context.source(a, target.ep, signal)).then(function (d) {
           if (!d || !d.url || (d.mode && d.mode !== 'direct')) return null;
-          return { url: d.url, type: d.type, qualities: d.qualities, quality: d.quality,
+          return { url: d.url, type: d.type, qualities: d.qualities, quality: d.quality, matched: d.matched, proxyUrl: d.proxyUrl,
             start: target.start };
         });
       });

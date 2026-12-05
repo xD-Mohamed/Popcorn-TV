@@ -21,40 +21,42 @@
     });
     return out;
   }
-  function read(title) {
+  function read(title, stage) {
     var id = String(title.id || ''), anime = title.kind === 'anime';
     if (anime ? !/^\d+$/.test(id) : !/^tt\d+$/.test(id)) return Promise.resolve([]);
     if (!anime) return movieMeta(title).then(function (m) {
-      return m ? unique(tileImages({ id: id, cover: m.poster, banner: m.background }, false)) : [];
+      return m ? unique(stage ? [m.background, m.poster] : tileImages({ id: id, cover: m.poster, banner: m.background }, false)) : [];
     });
     var ctrl = root.AbortController ? new AbortController() : null;
     var options = ctrl ? { signal: ctrl.signal } : {};
     var url = 'https://graphql.anilist.co'; options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };
-    options.body = JSON.stringify({ query: 'query($id:Int){Media(id:$id,type:ANIME){id coverImage{extraLarge large medium} bannerImage}}', variables: { id: Number(id) } });
+    options.body = JSON.stringify({ query: 'query($id:Int){Media(id:$id,type:ANIME){id seasonYear title{english romaji} coverImage{extraLarge large medium} bannerImage}}', variables: { id: Number(id) } });
     return new Promise(function (resolve) {
       var timeout = setTimeout(function () { if (ctrl) ctrl.abort(); resolve([]); }, 4500);
       fetch(url, options).then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
         clearTimeout(timeout);
         var a = d.data && d.data.Media, c = a && a.coverImage || {};
-        resolve(a && String(a.id) === id ? unique(tileImages({ id: id, cover: c.extraLarge, coverSm: c.large || c.medium, banner: a.bannerImage }, false)) : []);
+        var name = a && a.title || {};
+        resolve(a && String(a.id) === id && matchesMetadata(title, { id: a.id, year: a.seasonYear, name: name.english || name.romaji })
+          ? unique(stage ? [a.bannerImage, c.extraLarge, c.large, c.medium] : tileImages({ id: id, cover: c.extraLarge, coverSm: c.large || c.medium, banner: a.bannerImage }, false)) : []);
       }).catch(function () { clearTimeout(timeout); resolve([]); });
     });
   }
   function pump() {
     if (running >= 2 || !jobs.length) return;
     var job = jobs.shift(); running++;
-    read(job.title).then(function (urls) {
+    read(job.title, job.stage).then(function (urls) {
       job.entry.until = Date.now() + (urls.length ? 600000 : 60000);
       job.resolve(urls); running--; pump();
     });
   }
-  function lookup(title) {
-    var key = title.kind + ':' + title.id, now = Date.now();
+  function lookup(title, stage) {
+    var key = [title.kind, title.id, title.title || '', title.year || '', stage ? 'stage' : 'tile'].join('|'), now = Date.now();
     for (var i = 0; i < cache.length; i++) if (cache[i].key === key && cache[i].until > now) return cache[i].promise;
     if (jobs.length >= 12) return Promise.resolve([]);
     var entry = { key: key, until: Infinity };
-    entry.promise = new Promise(function (resolve) { jobs.push({ entry: entry, title: title, resolve: resolve }); });
+    entry.promise = new Promise(function (resolve) { jobs.push({ entry: entry, title: title, stage: stage, resolve: resolve }); });
     cache.push(entry); if (cache.length > 80) cache.shift();
     pump(); return entry.promise;
   }
@@ -195,40 +197,69 @@
     if (!im || im.w < 320 || im.h < 180) return false;
     var aspect = im.w / im.h; return aspect >= 1.32 && aspect <= 3.2;
   }
+  function poster(im) {
+    return im && im.w >= 100 && im.h >= 140 && im.w / im.h >= .4 && im.w / im.h < 1.32;
+  }
   function prepare(a, extra, priority) {
-    var area = target('detail'), key = [a.kind, a.id, a.title, a.year, a.banner, a.cover, area.w, area.h].join('|');
+    var area = target('detail'), key = [a.kind, a.id, a.title, a.year, a.banner, a.cover, a.coverSm, area.w, area.h].join('|');
     for (var i = prepared.length - 1; i >= 0; i--) {
       var previous = prepared[i];
       if (previous.until < Date.now()) { prepared.splice(i, 1); previous.live = false; }
       else if (previous.key === key) { previous.priority = priority; if (priority > 0 && previous.skipped) previous.retry(); return previous; }
     }
-    var r = { key: key, priority: priority, live: true, best: null, waiting: [], until: Date.now() + 300000 };
+    var r = { key: key, priority: priority, live: true, best: null, waiting: [], recovery: [], until: Date.now() + 300000 };
     prepared.push(r); if (prepared.length > 8) prepared.shift().live = false;
-    function notify() { if (r.finished || score(r.best, area) >= .97) r.waiting.slice().forEach(function (fn) { fn(); }); }
-    function take(im) { if (landscape(im) && score(im, area) > score(r.best, area)) r.best = im; notify(); }
-    function finished() { r.finished = r.baseDone && r.hdDone; notify(); }
-    var started = false, baseUrl = unique([a.banner, a.cover])[0];
+    function notify() {
+      if (r.best || r.finished) r.recovery.slice().forEach(function (fn) { fn(); });
+      if (r.finished || score(r.best, area) >= .97) r.waiting.slice().forEach(function (fn) { fn(); });
+    }
+    function take(im) {
+      if (landscape(im) && (!r.best || r.best.poster || score(im, area) > score(r.best, area))) r.best = im;
+      else if (poster(im) && (!r.best || r.best.poster && im.w > r.best.w)) r.best = { url: im.url, w: im.w, h: im.h, poster: true };
+      notify();
+    }
+    var started = false, primary = unique([a.banner, a.cover, a.coverSm]), tried = Object.create(null);
+    function probe(urls) {
+      var url = urls.shift();
+      if (!url || !r.live || r.best && !r.best.poster) return Promise.resolve();
+      if (tried[url]) return probe(urls);
+      tried[url] = true;
+      return decode(url).then(function (im) { if (r.live) take(im); return probe(urls); });
+    }
+    function finished() {
+      if (r.baseDone && (!r.best || r.best.poster && r.hdDone) && !r.recoveryStarted && r.live) {
+        r.recoveryStarted = true;
+        lookup(a, true).then(function (urls) { return probe(urls.slice(0, 4)); }).then(function () { r.recoveryDone = true; finished(); });
+      }
+      r.finished = r.baseDone && r.hdDone && (!r.recoveryStarted || r.recoveryDone); notify();
+    }
     function high() {
       if (started || !r.live) return; started = true;
-      improve(a, 'detail', r.best || { url: baseUrl }, function () { return r.live; }, extra, take,
+      improve(a, 'detail', r.best || { url: primary[0] }, function () { return r.live; }, extra, take,
         function (skipped) { r.skipped = !!skipped; r.hdDone = true; finished(); }, function () { return r.priority; });
     }
     r.retry = function () { started = r.skipped = r.hdDone = r.finished = false; high(); };
     var grace = setTimeout(high, 100);
-    (baseUrl ? decode(baseUrl) : Promise.resolve(null)).then(function (im) {
+    probe(primary.slice()).then(function () {
       clearTimeout(grace); if (!r.live) return;
-      r.baseDone = true; take(im); high(); finished();
+      r.baseDone = true; high(); finished();
     });
     return r;
   }
   // A visit receives exactly one decision. Later results update only the reusable preparation record.
-  function reveal(r, budget, callback) {
+  function reveal(r, budget, callback, whenRecovered) {
     var live = true, deadline;
     function detach() { var n = r.waiting.indexOf(select); if (n >= 0) r.waiting.splice(n, 1); clearTimeout(deadline); }
-    function select() { if (!live) return; live = false; detach(); callback(r.best); }
+    function detachRecovery() { var i = r.recovery.indexOf(recover); if (i >= 0) r.recovery.splice(i, 1); }
+    function recover() { if (!live) return; live = false; detachRecovery(); if (r.best) whenRecovered(r.best); }
+    function select() {
+      if (!live) return; detach();
+      if (!r.best && !r.finished && whenRecovered) r.recovery.push(recover); else live = false;
+      callback(r.best);
+    }
     r.waiting.push(select);
     deadline = setTimeout(select, r.finished || score(r.best, target('detail')) >= .97 ? 0 : budget);
-    return function () { live = false; detach(); };
+    return function () { live = false; detach(); detachRecovery(); };
   }
   root.PopcornArt = { unique: unique, lookup: lookup, matchesMetadata: matchesMetadata,
     tileImages: tileImages, fitted: fitted, movieMeta: movieMeta, improve: improve, prepare: prepare, reveal: reveal,

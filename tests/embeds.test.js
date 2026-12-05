@@ -51,11 +51,11 @@ test('hosted movie players are never sandboxed (they stop with a "sandbox not al
   assert.ok(!/Block popups in hosted/.test(main));
 });
 
-test('Auto: a hosted player that never gets the film moving is replaced by the next server after 1 minute (CineSrc: 2.5 minutes); a picked server is kept', () => {
+test('Auto: a responsive hosted player that never starts advances after 40 seconds; a picked server is kept', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8');
   assert.match(main, /state\.embedStall = setTimeout\(function \(\) \{/);
   assert.match(main, /if \(state\.mvia && state\.mvia !== 'auto'\) return;/);
-  assert.match(main, /var stallMs = state\.embedName === 'CineSrc' \? 150000 : 60000;/); assert.match(main, /'2\.5 minutes' : '1 minute'/); assert.match(main, /\}, stallMs\);/);
+  assert.match(main, /if \(state\.embedHeard\) hostedFailure\('the provider did not start playback'\);\s*\}, 40000\);/);
   assert.match(main, /clearTimeout\(state\.embedStall\); clearInterval\(state\.embedMoveIv\);/, 'stopped when the player closes');
 });
 
@@ -68,7 +68,7 @@ test('Servers: codenames with the real source in small text on the right; remove
   assert.ok(rows.every(r => r[2].length > 2), 'the real source is the small text on the right'); assert.ok(!rows.some(r => /nebula|pulsar/i.test(r[2])));
   for (const k of ['bingeapi', 'vidsrcmov', 'vidsrcsu']) assert.ok(keys.includes(k), k); for (const k of ['vidsrcto', 'vidsrcme', 'vidsrccc']) assert.ok(!keys.includes(k), k + ' removed');
   assert.ok(!/vidsrc\.(to|me|cc|sh)/.test(main.replace(/\/\/.*$/gm, '')), 'no old VidSrc domain is referenced');
-  assert.match(main, /label: 'Server', opts: MOVIE_SOURCES/); assert.match(main, /label: movie \? 'Server' : 'Source'/); assert.match(main, /srvName\(state\.embedName\) \+ ' did not start/);
+  assert.match(main, /label: 'Server', opts: MOVIE_SOURCES/); assert.match(main, /label: movie \? 'Server' : 'Source'/); assert.match(main, /srvName\(state\.embedName\) \+ ' did not play/);
   assert.match(main, /\|vidsrcmov\|bingeapi\|/, 'a saved choice of a removed server falls back to Auto');
 });
 
