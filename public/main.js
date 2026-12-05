@@ -503,7 +503,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     }
     if (extra && extra.st) p.appendChild(el('div', 'badge st st-' + extra.st, esc(ST_LABEL[extra.st] || extra.st)));
     c.appendChild(p);
-    var title = el('div', 'ct'); title.textContent = label; c.appendChild(title);
+    var title = el('div', 'ct'); title.textContent = label; title.dir = 'auto'; c.appendChild(title);   // an Arabic name reads right to left
     c.__anime = a;
     if (a.next && (!extra || extra.st)) paintAir(c);
     if (extra && extra.cont) { c.__cont = extra; }
@@ -1714,7 +1714,10 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     if (searchSession && searchSession.controller) searchSession.controller.abort();
     searchSession = null;
   }
-  function searchText(s) { return String(s || '').toLowerCase().replace(/[\s:.,!?/()_-]+/g, ' ').trim(); }
+  function searchText(s) {                         // Arabic: no diacritics or tatweel, one alef, ة as ه, ى as ي (عسل اسود finds «عسل إسود»)
+    return String(s || '').toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+      .replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A').replace(/[\s:.,!?/()_\u060C\u061F-]+/g, ' ').trim();
+  }
   function searchRank(a, term) {
     if (!term) return 0;
     var best = 4, titles = [a.title, a.titleRomaji].concat(a.synonyms || []);
@@ -1768,6 +1771,17 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     if (series && state.smode === 'all') reconcile();
     if (source.kind === 'anime' && series) series.discover(original, false).then(function (changed) { if (changed) reconcile(); });
   }
+  function retitle(list) {                         // Arabic names that arrived after their cards were drawn
+    var cs = document.querySelectorAll('.card');
+    for (var i = 0; i < cs.length; i++) {
+      if (list.indexOf(cs[i].__anime) < 0) continue;
+      var name = tname(cs[i].__anime), t = cs[i].querySelector('.ct'), p = cs[i].querySelector('.poster');
+      if (t) t.textContent = name;
+      if (p) p.setAttribute('data-title', name);
+    }
+    if (state.view === 'detail' && list.indexOf(state.anime) >= 0) { $('dTitle').textContent = tname(state.anime); $('dLogo').className = 'hidden'; $('dTitle').style.display = ''; }
+  }
+  function arabicName(a) { return !!(a && window.PopcornArabicTitles && window.PopcornArabicTitles.isArabic(a.title)); }
   function paintSearchStatus(s) {
     var count = $('searchGrid').children.length;
     var failed = s.failed.map(function (source) { return source.label; }).join(', ');
@@ -1787,10 +1801,15 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
       var params = source.mode === 'anime' ? (s.q || s.genre ? { action: 'search', q: s.q, genre: s.genre } : { action: 'trending' }) :
         (s.q ? { action: 'movies_search', q: s.q } : { action: 'movies_home' });
       if (source.mode === 'tv') params.type = 'series';
-      api(params, { catalogSearch: true, signal: s.controller && s.controller.signal }).then(function (d) {
+      // Movies and series: a search typed in Arabic is answered by Arabic names (Cinemeta only knows English ones), and a work in Arabic shows its Arabic name
+      var AT = source.mode !== 'anime' ? window.PopcornArabicTitles : null;
+      var request = AT && s.q && AT.isArabic(s.q) ? AT.search(s.q, source.mode === 'tv' ? 'tv' : 'movie').then(function (list) { return { results: list }; })
+        : api(params, { catalogSearch: true, signal: s.controller && s.controller.signal });
+      request.then(function (d) {
         if (s !== searchSession) return;
         var list = params.action === 'movies_home' ? (d.rows[0] ? d.rows[0].items : []) : d.results;
-        addSearchResults(s, source, list);
+        if (!AT) { addSearchResults(s, source, list); return; }
+        return AT.localize(list, retitle).then(function () { if (s === searchSession) addSearchResults(s, source, list); });
       }).catch(function () {
         if (s === searchSession) s.failed.push(source);
       }).then(function () {
@@ -1864,7 +1883,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     extraFor(a).then(function (x) {
       if (!x || state.anime !== a || state.view !== 'detail') return;
       if (x.cast && x.cast.length) castRow(x.cast, x.director);
-      if (x.logo && !$('dHeroStage')) { logo.onload = function () { if (state.anime === a) { logo.className = ''; $('dTitle').style.display = 'none'; } }; logo.onerror = function () { logo.className = 'hidden'; }; logo.src = x.logo; }
+      if (x.logo && !$('dHeroStage') && !arabicName(a)) { logo.onload = function () { if (state.anime === a) { logo.className = ''; $('dTitle').style.display = 'none'; } }; logo.onerror = function () { logo.className = 'hidden'; }; logo.src = x.logo; }
       if (x.bg && !$('dBackdropImage')) { var im = new Image(); im.onload = function () { if (state.anime === a && state.view === 'detail') { $('dBg').style.backgroundImage = 'url("' + x.bg + '")'; $('detail').setAttribute('data-backdrop', 'yes'); } }; im.src = x.bg; }
     });
   }
@@ -2032,6 +2051,7 @@ const VERCEL_API_URL = "https://aniultimatium.advaithavinash404.workers.dev";
     }
     clearCards($('dMore'));
     $('dTitle').textContent = tname(group[0] || a);
+    if (isVid(a) && window.PopcornArabicTitles) window.PopcornArabicTitles.localize([a], retitle).then(function () { if (arabicName(a)) retitle([a]); });
     paintTitleMetadata(a);
     paintGenres(a); paintExtra(a);
     $('dBack').innerHTML = ic('back') + 'Back';
