@@ -2,11 +2,13 @@
 
 ## Configuration
 
-`TMDB_API_TOKEN` is an optional **server secret** containing the TMDB API Read Access Token (without a `Bearer ` prefix). The server uses v3 Bearer authentication; the token is never sent to the TV or placed in a URL.[14] If it is absent or TMDB doesn't answer, the regular Cinemeta catalog and the small verified local seed remain available.
+`TMDB_API_TOKEN` is an optional **server secret** containing the TMDB API Read Access Token (without a `Bearer ` prefix). The server uses v3 Bearer authentication; the token is never sent to the TV or placed in a URL.[14] When the shelf has fewer than eight Egyptian titles with artwork, the Worker adds results from ArabCinemeta's Egyptian collections (metadata from elCinema.com, non-commercial use with attribution).[15] The small verified local seed still works if both feeds are unavailable.
 
 TMDB discover uses `with_origin_country=EG` and `with_original_language=ar`.[5][6] Search queries `ar-EG` and `en-US`; TMDB indexes original, translated and alternative titles.[4] Results are checked against same-ID details for country and original language, with explicit origin taking precedence over production-country fallback. Local alias matching ignores case, diacritics and punctuation; it does not infer an IMDb match from the title. Details use `append_to_response` for translations, alternate names, and external IDs.[10]
 
 TMDB work has a four-second shared deadline per operation and no retries. Caps: one discover page and up to 12 details per home call; two first search pages and up to eight details per search; one series detail and at most eight regular seasons per series metadata call. Detail calls run at most four at a time. `401`, `403` and `429` stop the current TMDB operation early.
+
+The fallback only accepts exact IMDb records with Egypt and Arabic confirmed on the detail, not merely an Arabic-localized title. It does not trust a secondary catalogue's TMDB links. A shelf makes at most one fallback catalogue request and 16 detail requests in bounded batches. For episodes, official TMDB crosswalks and Cinemeta take precedence; a seeded first-air date can authorize a specific fallback series. No credentials or stream requests are sent to ArabCinemeta. A playback TMDB hint is accepted only if it agrees with the server's crosswalk or TMDB's typed IMDb lookup.
 
 Before distributing TMDB-backed metadata, add the [approved TMDB logo](https://www.themoviedb.org/about/logos-attribution) and the notice in About or Credits: “This product uses the TMDB API but is not endorsed or certified by TMDB.”[7]
 
@@ -23,6 +25,7 @@ Before distributing TMDB-backed metadata, add the [approved TMDB logo](https://w
 - WATCH IT lists **فخر الدلتا / Fakhr El Delta**.[1][8]
 - TMDB calls it **Pride of the Delta** and links TV `297621` to IMDb `tt39676651`, where it is listed as **Fakhr El Dilta**.[2][9]
 - TMDB lists **الفيل الأزرق / The Blue Elephant** as movie `289510` and links it to IMDb `tt3461252`.[3]
+- **خلي بالك من نفسك / Take Care of Yourself** is movie `1582058` on TMDB and `tt43641011` on IMDb; ArabCinemeta supplies the poster.[15][16][17]
 - Tests also use the real **جعفر العمدة / Gaafar El Omda** crosswalk and two distinct movies named **The Blue Elephant 2**. Test payloads simulate missing or mismatched links, not claims about defects in the live catalogue.[11][12][13]
 
 Run `node --test tests/egypt.test.js` for fixture coverage without any account or token.
@@ -43,3 +46,6 @@ Run `node --test tests/egypt.test.js` for fixture coverage without any account o
 [12] https://www.themoviedb.org/movie/599672
 [13] https://www.themoviedb.org/movie/112956
 [14] https://developer.themoviedb.org/docs/authentication-application
+[15] https://arabcinemeta.osamayousry.com/manifest.json
+[16] https://www.themoviedb.org/movie/1582058
+[17] https://www.imdb.com/title/tt43641011

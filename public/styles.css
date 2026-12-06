@@ -1,5 +1,5 @@
 /* Everything is sized in rem; main.js scales the root font-size to the window (TV, laptop, desktop). */
-:root{--bg:#0f0e0e;--bg2:#1a1a19;--card:#222120;--text:#f6f6f6;--muted:#afaca9;--accent:#ff3d7f;--accent-rgb:255,61,127;--glow:#ff3d7f;--nav:4.6rem;--cw:11.5rem}
+:root{--bg:#000;--bg2:#1a1a19;--card:#222120;--text:#f6f6f6;--muted:#afaca9;--accent:#ff3d7f;--accent-rgb:255,61,127;--glow:#ff3d7f;--nav:4.6rem;--cw:11.5rem}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:"Segoe UI",Roboto,Arial,Helvetica,sans-serif;font-size:16px}
 body{-webkit-font-smoothing:antialiased}
@@ -493,7 +493,7 @@ body.avp-on #nav,body.avp-on .view,body.avp-on #liveModal{visibility:hidden}
 #xQr{margin:.6rem 0}
 
 /* ---------- Start-up: opening animation, profiles, lock, look (start.js) ---------- */
-#start{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;display:flex;background:#090808;color:#f3f3f3;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;opacity:1;transition:opacity .26s}
+#start{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;display:flex;background:#000;color:#f3f3f3;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;opacity:1;transition:opacity .26s}
 #start.out{opacity:0;pointer-events:none}
 .in-bloom{position:absolute;left:0;top:0;right:0;bottom:0;background:radial-gradient(ellipse at center,rgba(var(--accent-rgb),.2) 0,rgba(var(--accent-rgb),0) 52%);opacity:0;animation:inBloom 2.4s .15s ease-out both}
 @keyframes inBloom{0%{opacity:0}50%{opacity:1}100%{opacity:.8}}
@@ -590,7 +590,7 @@ body.avp-on #nav,body.avp-on .view,body.avp-on #liveModal{visibility:hidden}
 .msets .pav svg{display:block;width:100%;height:100%}
 
 /* ---------- Modern look (Settings -> Look). Flat surfaces, one accent, a left rail, white focus ring: nothing glows. ---------- */
-body.ui-modern{--bg:#0e0e0d;--bg2:#161514;--card:#1a1a19;--text:#f2f2f1;--muted:#92929e;--nav:0rem;--rail:5.8rem}
+body.ui-modern{--bg:#000;--bg2:#161514;--card:#1a1a19;--text:#f2f2f1;--muted:#92929e;--nav:0rem;--rail:5.8rem}
 body.ui-modern #nav{top:0;bottom:0;left:0;right:auto;width:var(--rail);height:auto;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding:1.2rem 0 1rem;background:#090909;border-right:.06rem solid rgba(255,255,255,.07);box-shadow:none}
 body.ui-modern #nav.solid{background:#090909;box-shadow:none}
 body.ui-modern .brand{margin-bottom:1rem}
@@ -1037,7 +1037,7 @@ body.ed-lite #player[data-kind=movie] [data-act=sources]{display:inline-block}
 .sshint{margin-top:.7rem;font-size:.95rem;color:var(--muted)}
 
 /* ---------- Live Sports (public/sports.js) ---------- */
-#viewSports{background:radial-gradient(ellipse at 20% -10%,rgba(var(--accent-rgb),.22),transparent 55%),radial-gradient(ellipse at 95% 0%,rgba(255,61,127,.10),transparent 45%),var(--bg)}
+#viewSports{background:var(--bg)}
 #spHead{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding:calc(var(--nav) + 1.2rem) 3rem .4rem}
 .sp-title h2{font-size:2.3rem;font-weight:800;letter-spacing:.02em}
 .sp-title p{margin-top:.25rem;font-size:1.1rem;color:var(--muted)}
@@ -1158,7 +1158,7 @@ body.ed-lite #player[data-kind=movie] [data-act=sources]{display:inline-block}
 .pbtn.txt{min-width:3.4rem}
 
 /* ---------- DreamStream (public/dream.js) ---------- */
-#viewDream{background:radial-gradient(ellipse at 15% -10%,rgba(255,61,127,.22),transparent 55%),radial-gradient(ellipse at 95% 0%,rgba(255,61,127,.10),transparent 45%),var(--bg)}
+#viewDream{background:var(--bg)}
 .dr-box{max-width:56rem;margin:0 auto;padding:calc(var(--nav) + 3rem) 3rem 3rem}
 .dr-logo{font-size:3rem;font-weight:800;letter-spacing:.02em}.dr-logo span{color:var(--accent)}
 .dr-lead{margin:.8rem 0 1.6rem;font-size:1.3rem;line-height:1.45;color:#d9d8d6}

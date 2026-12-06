@@ -67,6 +67,53 @@ test('a hosted playback failure advances once in Auto and keeps the current posi
   assert.deepStrictEqual(calls, ['hide', ['failed', 115]]);
 });
 
+test('Auto advances for a silent known player, but leaves loaded opaque players open', () => {
+  const code = fs.readFileSync(require.resolve('../public/main.js'), 'utf8');
+  const source = code.slice(code.indexOf('  function embedNameOf('), code.indexOf('  function clearTracks('));
+  const clock = new Map(); let id = 0, frame, fail = 0;
+  const el = { setAttribute() {}, removeAttribute() {} };
+  const newFrame = () => ({ ...el, getAttribute: k => frame[k], cloneNode: newFrame,
+    parentNode: { replaceChild(next) { frame = next; } } });
+  frame = newFrame();
+  const state = { mvia: 'auto', embedIdx: 0, embeds: [
+    { name: 'Videasy', url: 'https://player.videasy.to/tv/10/1/1' }, { name: 'Backup', url: 'https://next.example/2' },
+  ], token: 2 };
+  const ctx = { state, URL, location: new URL('https://tv.example/'), performance: { now: () => 0 },
+    EMBED_NAMES: [], OLD_ENGINE: false, hostOf: u => new URL(u).hostname, srvName: x => x,
+    apiBase: () => 'https://api.example/', $: name => name === 'embedFrame' ? frame : el,
+    setTimeout: fn => { clock.set(++id, fn); return id; }, clearTimeout: key => clock.delete(key),
+    setInterval() {}, clearInterval() {}, hideSkip() {}, stopVideo() {}, focusPlayback() {},
+    paintHostedControls() {}, startSubLoop() {}, subSetStream() {}, osFetchList() {}, pmsg() {}, toast() {},
+    showPlayFail() { fail++; } };
+  vm.runInNewContext(source, ctx);
+  ctx.startEmbed(state.embeds[0].url);
+  frame.onload();
+  const stale = frame.onerror;
+  [...clock.values()].forEach(fn => fn());
+  assert.strictEqual(frame.src, 'https://next.example/2');
+  assert.strictEqual(fail, 0);
+  stale();
+  assert.strictEqual(fail, 0, 'a detached frame cannot fail the replacement');
+  state.embedIdx = 0; state.embedAttempts = 0; state.mvia = 'custom';
+  const opaque = 'https://provider.example/1';
+  ctx.startEmbed(opaque, 'Custom 1');
+  frame.onload();
+  [...clock.values()].forEach(fn => fn());
+  assert.strictEqual(frame.src, opaque, 'a loaded opaque player may be playing without telemetry');
+
+  const main = code.slice(code.indexOf('  function leaveProvider('), code.indexOf('  function hostTransport('));
+  ctx.hud = () => {};
+  vm.runInNewContext(main, ctx);
+  state.mvia = 'auto'; state.embedIdx = 0; state.embedAttempts = 0;
+  ctx.startEmbed(state.embeds[0].url);
+  frame.onload(); state.providerFocus = true;
+  [...clock.values()].forEach(fn => fn());
+  assert.strictEqual(frame.src, state.embeds[0].url);
+  ctx.leaveProvider();
+  [...clock.values()].forEach(fn => fn());
+  assert.strictEqual(frame.src, 'https://next.example/2', 'Return rearms a timed-out silent known player');
+});
+
 const realFetch = global.fetch;
 function stubNet() {                                   // Cinemeta / archive.org answers are canned: this test is about the add-on
   global.fetch = (u, o) => /127\.0\.0\.1/.test(String(u)) ? realFetch(u, o)

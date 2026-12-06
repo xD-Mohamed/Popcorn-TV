@@ -1,4 +1,4 @@
-.cinema-tv #detail { background: #101114; color: #faf9f7; }
+.cinema-tv #detail { background: #000; color: #faf9f7; }
 .cinema-tv #dScroll { padding: 0; }
 .cinema-tv #dHeroStage {
   position: relative; height: 100vh; min-height: 100%; padding: 2rem 3.5rem 4.15rem;
@@ -6,10 +6,10 @@
 }
 .cinema-tv #dBg { background-position: center 30%; opacity: 1; }
 .cinema-tv #dShade {
-  background: linear-gradient(90deg,rgba(9,10,13,.57),rgba(9,10,13,.12) 58%,transparent 88%),
-    linear-gradient(0deg,#101114,rgba(12,13,16,.82) 16%,rgba(12,13,16,.32) 49%,transparent 71%);
+  background: linear-gradient(90deg,rgba(0,0,0,.57),rgba(0,0,0,.12) 58%,transparent 88%),
+    linear-gradient(0deg,#000,rgba(0,0,0,.82) 16%,rgba(0,0,0,.32) 49%,transparent 71%);
 }
-.cinema-tv #detail[data-backdrop="no"] #dShade { background: linear-gradient(90deg,rgba(13,14,18,.92),rgba(13,14,18,.62) 55%,rgba(13,14,18,.46)),linear-gradient(0deg,#101114,transparent 61%); }
+.cinema-tv #detail[data-backdrop="no"] #dShade { background: linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.62) 55%,rgba(0,0,0,.46)),linear-gradient(0deg,#000,transparent 61%); }
 .cinema-tv #dBack, .cinema-tv #dTop { position: relative; }
 .cinema-tv #dBack { align-self: flex-start; border-radius: 2rem; height: 2.6rem; padding: 0 1.1rem; font-size: 1rem; }
 .cinema-tv #dTop { flex-direction: row; justify-content: space-between; align-items: flex-end; margin: 0; }

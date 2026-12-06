@@ -53,12 +53,10 @@ test('hosted movie players have no popup or top-navigation permission', () => {
   assert.doesNotMatch(frame, /allow-top-navigation|allow-popups/);
 });
 
-test('Auto: a responsive hosted player that never starts advances on a deadline; a picked server is kept', () => {
+test('the iframe startup watchdog is cleared on close', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8');
-  assert.match(main, /state\.embedStall = setTimeout\(function \(\) \{/);
-  assert.match(main, /if \(state\.mvia && state\.mvia !== 'auto' && state\.mvia !== 'custom'\) return;/);
-  assert.match(main, /if \(state\.embedHeard\) hostedFailure\('the provider did not start playback'\);\s*\}, state\.embedKind === 'binge' \? 26000 : 18500\);/);
-  assert.match(main, /clearTimeout\(state\.embedStall\); clearInterval\(state\.embedMoveIv\);/, 'stopped when the player closes');
+  const close = main.slice(main.indexOf('  function hideEmbed('), main.indexOf('  function clearTracks('));
+  assert.match(close, /clearTimeout\(state\.embedDog\)/);
 });
 
 test('Servers: codenames with the real source in small text on the right; removed and added players', () => {

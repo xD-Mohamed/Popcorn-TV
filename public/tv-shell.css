@@ -5,18 +5,19 @@
   font-display: swap;
 }
 :root {
-  --bg: #08090b; --bg2: #121316; --card: #202126; --text: #f8f8f8;
+  --bg: #000; --bg2: #121316; --card: #202126; --text: #f8f8f8;
   --muted: #b3b4ba; --glow: #f0f0f2; --bar: 0rem; --nav: 6.1rem; --cw: 11.35rem;
 }
-.cinema-tv { font-family: "Geist TV", "Segoe UI", Arial, sans-serif; background: #08090b; color: #f8f8f8; }
-.cinema-tv #app { background-color: #08090b; }
+.cinema-tv { font-family: "Geist TV", "Segoe UI", Arial, sans-serif; background: #000; color: #f8f8f8; }
+.cinema-tv #app { background-color: #000; }
+.cinema-tv.avp-on #app { background-color: transparent; }
 .cinema-tv .view, .cinema-tv #detail, .cinema-tv .track, .cinema-tv #dScroll { scroll-behavior: auto; animation: none; }
 .cinema-tv .brand { display: flex; align-items: center; width: 8.5rem; height: 2.7rem; flex: none; overflow: hidden; }
 .cinema-tv .wordmark { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
 .cinema-tv .focused { outline: .15rem solid #fff; outline-offset: .12rem; box-shadow: none; }
 .cinema-tv #viewHome { padding-top: 0; }
-.cinema-tv #hero { min-height: 25rem; height: 66vh; background: #08090b; }
-.cinema-tv #hero .spot-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: none; background: #101115 center 32% / cover no-repeat; opacity: 0; transition: opacity .62s ease-in-out; pointer-events: none; }
+.cinema-tv #hero { min-height: 25rem; height: 66vh; background: #000; }
+.cinema-tv #hero .spot-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: none; background: #000 center 32% / cover no-repeat; opacity: 0; transition: opacity .62s ease-in-out; pointer-events: none; }
 .cinema-tv #heroSurfaces { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .cinema-tv #hero .spot-layer[data-on] { z-index: 0; opacity: 1; transition: none; }
 .cinema-tv #hero .spot-layer[data-leaving] { z-index: 1; opacity: 0; }
@@ -27,8 +28,8 @@
 .cinema-tv.lite #hero .spot-layer { transition: none; }
 @media (prefers-reduced-motion: reduce) { .cinema-tv #hero .spot-layer { transition: none; } }
 .cinema-tv #heroShade {
-  background: linear-gradient(90deg,rgba(5,6,8,.89) 0%,rgba(5,6,8,.69) 23%,rgba(5,6,8,.26) 48%,transparent 73%),
-    linear-gradient(0deg,#08090b 0%,rgba(8,9,11,.68) 11%,rgba(8,9,11,.06) 38%,transparent 65%,rgba(0,0,0,.24) 100%);
+  background: linear-gradient(90deg,rgba(0,0,0,.89) 0%,rgba(0,0,0,.69) 23%,rgba(0,0,0,.26) 48%,transparent 73%),
+    linear-gradient(0deg,#000 0%,rgba(0,0,0,.68) 11%,rgba(0,0,0,.06) 38%,transparent 65%,rgba(0,0,0,.24) 100%);
 }
 .cinema-tv #heroBody { left: 3.35rem; bottom: 3.1rem; width: 53%; max-width: 49rem; transition: none; }
 .cinema-tv #heroTitle { max-width: 45rem; font: 760 4.55rem/.99 "Geist TV","Segoe UI",Arial,sans-serif; letter-spacing: -.064em; text-shadow: 0 1px 4px rgba(0,0,0,.28); padding: .08em 0; }
@@ -72,7 +73,7 @@
 .cinema-tv #dBg { filter: none; opacity: .75; background-position: right 25%; }
 .cinema-tv #dCover { border-radius: .55rem; }
 .cinema-tv #dScroll { padding: 2rem 3.35rem; }
-.cinema-tv #dShade { background: linear-gradient(90deg,rgba(8,9,11,.91),rgba(8,9,11,.62) 54%,rgba(8,9,11,.23)),linear-gradient(0deg,#08090b,transparent 65%); }
+.cinema-tv #dShade { background: linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.62) 54%,rgba(0,0,0,.23)),linear-gradient(0deg,#000,transparent 65%); }
 .cinema-tv #embedSubs { unicode-bidi: plaintext; }
 .cinema-tv .setr b { color: #e0e0e4; }
 @media (prefers-reduced-motion: no-preference) {

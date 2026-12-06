@@ -16,17 +16,20 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   if (u.pathname === '/api') {
     // Vercel-style shims so the serverless handler runs unchanged
-    req.query = Object.fromEntries(u.searchParams);
+    let body;
     if (req.method === 'POST') {                       // parse JSON bodies like Vercel does
       const chunks = []; for await (const c of req) chunks.push(c);
-      try { req.body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch (e) { req.body = {}; }
+      try { body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch (e) { body = {}; }
     }
-    res.status = c => { res.statusCode = c; return res; };
-    res.json = b => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(b)); return res; };
-    res.send = b => { res.end(b); return res; };
-    const ac = new AbortController(); req.signal = ac.signal;          // client left (app closed the player / changed episode): cancel the scraping work
+    const ac = new AbortController(); // client left (app closed the player / changed episode): cancel the scraping work
+    const apiRequest = Object.assign(req, { query: Object.fromEntries(u.searchParams), body, signal: ac.signal });
+    const apiResponse = Object.assign(res, {
+      status(c) { res.statusCode = c; return this; },
+      json(b) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(b)); return this; },
+      send(b) { res.end(b); return this; },
+    });
     res.on('close', () => { if (!res.writableEnded) ac.abort(); });
-    try { await handler(req, res); } catch (e) { res.statusCode = 500; res.end(JSON.stringify({ error: e.message })); }
+    try { await handler(apiRequest, apiResponse); } catch (e) { res.statusCode = 500; res.end(JSON.stringify({ error: e.message })); }
     return;
   }
   const file = path.join(PUBLIC, u.pathname === '/' ? 'index.html' : path.normalize(u.pathname).replace(/^(\.\.[/\\])+/, ''));

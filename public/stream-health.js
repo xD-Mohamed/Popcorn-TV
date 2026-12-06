@@ -19,6 +19,7 @@
     }).sort(function (x, y) {
       var a = x.entry, b = y.entry;
       if (preferNoAds && !!hasAds(a.key) !== !!hasAds(b.key)) return +!!hasAds(a.key) - +!!hasAds(b.key);
+      if (!!a.clickToPlay !== !!b.clickToPlay) return +!!b.clickToPlay - +!!a.clickToPlay;
       return +(!!(b.health && b.health.state === 'reachable')) - +(!!(a.health && a.health.state === 'reachable')) || x.index - y.index;
     }).map(function (row) { return row.entry; });
   }

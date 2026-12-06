@@ -12,7 +12,7 @@
 
 // Scraper libraries sometimes reject after the race is already won; never let that crash the function.
 try {
-  process.on('unhandledRejection', e => console.error('unhandledRejection:', e && e.message));
+  process.on('unhandledRejection', e => console.error('unhandledRejection:', e instanceof Error ? e.message : 'non-Error rejection'));
   process.on('uncaughtException', e => console.error('uncaughtException:', e && e.message));
 } catch (e) { /* not available (e.g. Cloudflare Workers) */ }
 
@@ -21,6 +21,7 @@ const movies = require('../lib/movies');
 const cinemeta = require('../lib/cinemeta');
 const extras = require('../lib/extras');
 const addons = require('../lib/addons');
+const { Readable } = require('node:stream');
 const lite = require('../lib/lite');
 const sportsrc = require('../lib/sportsrc');
 const sportsapi = require('../lib/sportsapi');
@@ -290,7 +291,7 @@ function avPick(d) {
 // Make sure a stream really plays from THIS host (some CDNs answer 404/HTML to cloud IPs) before we hand it out.
 // lib/verify.js reads the playlist, a variant and the first segment (Node server); on Workers it checks the playlist only, to save subrequests.
 async function probeStream(r) {
-  return verify.verifyStream(r, { fetch: (...a) => fetch(...a), ua: UA, timeout: 5000, deep: !globalThis.__AV_WORKER });
+  return verify.verifyStream(r, { fetch: (input, init) => fetch(input, init), ua: UA, timeout: 5000, deep: !globalThis.__AV_WORKER });
 }
 async function viaAnivexa(anilistId, ep, only, audio) {
   if (!anilistId) throw new Error('no anilist id');
@@ -419,7 +420,7 @@ async function viaAnimeYubi(titles, ep, audio) {
 
 function parseQuery(q) {
   const titles = [q.title, q.alt, ...String(q.syn || '').split('|')].map(x => (x || '').trim()).filter(Boolean);
-  if (!titles.length) { const e = new Error('title required'); e.status = 400; throw e; }
+  if (!titles.length) throw Object.assign(new Error('title required'), { status: 400 });
   return { titles, ep: parseInt(q.ep, 10) || 1 };
 }
 
@@ -440,14 +441,13 @@ const NEEDS_ID = new Set(['animex', 'anikoto', 'aniwaves']);
 const COST = { animex: 4, animeyubi: 4, anikoto: 70, aniwaves: 30 };           // starting estimates; the race learns the real numbers
 const MAX_MS = { animex: 9000, animeyubi: 10000, anikoto: 14000, aniwaves: 14000 };
 function pickOrder(orderStr, skip, hasId) {
-  const want = String(orderStr || '').split(',').map(x => x.trim()).filter(k => SOURCES[k]);
+  const want = String(orderStr || '').split(',').map(x => x.trim()).filter(k => Object.hasOwn(SOURCES, k));
   return [...new Set([...want, ...AUTO_ORDER])].filter(k => !skip.includes(k) && (hasId || !NEEDS_ID.has(k)));
 }
 function noStream(dub, errs) {
-  const err = new Error(dub ? 'No English dub was found for this episode.' : 'Not available yet — this title or episode has not been found on any source. Try another episode or title.');
-  err.detail = errs.join(' | ').slice(0, 600);
-  err.status = 502;
-  return err;
+  return Object.assign(new Error(dub ? 'No English dub was found for this episode.' : 'Not available yet — this title or episode has not been found on any source. Try another episode or title.'), {
+    detail: errs.join(' | ').slice(0, 600), status: 502,
+  });
 }
 const pubTrace = tr => (tr || []).map(t => ({ k: t.k, ok: !!t.ok, ms: t.ms, kind: t.kind }));        // no URLs, cookies or messages leave the server
 // a fresh result is reused for 45 s: de-duplicates the prefetch + play of the same episode and double taps, never serves stale media links
@@ -462,9 +462,12 @@ async function sources(req, q, origin) {
   const legacy = q.turbo === '0';                          // diagnostic: the pre-TurboScrape behaviour (one source at a time, full timeouts, no caching) for A/B measurements
   const reply = (r, key, trace) => ({ ...finish({ ...r, provider: key, matched: r.matched || key }, origin), key, audio: dub ? 'dub' : 'sub', trace: pubTrace(trace), ms: Date.now() - t0, n: turbo.used() });
   if (via) {                                                   // a source picked in the player's menu: no fallback, but still cached / time-limited
-    if (!SOURCES[via]) { const e = new Error('Unknown source: ' + via); e.status = 400; throw e; }
+    if (!Object.hasOwn(SOURCES, via)) throw Object.assign(new Error('Unknown source: ' + via), { status: 400 });
     try { const r = await turbo.race([candidate(via, titles, ep, q)], { signal, maxParallel: 1 }); return reply(r.result, via, r.trace); }
-    catch (e) { if (turbo.isAbort(e)) throw e; const err = noStream(dub, [via + ': ' + clean((e.trace && e.trace[0] && e.trace[0].msg) || e.message, 120)]); err.trace = pubTrace(e.trace); throw err; }
+    catch (e) {
+      if (turbo.isAbort(e)) throw e;
+      throw Object.assign(noStream(dub, [via + ': ' + clean((e.trace && e.trace[0] && e.trace[0].msg) || e.message, 120)]), { trace: pubTrace(e.trace) });
+    }
   }
   const skip = String(q.skip || '').split(',').filter(Boolean);
   const order = pickOrder(q.order, skip, !!q.id);
@@ -474,12 +477,11 @@ async function sources(req, q, origin) {
   } catch (e) {
     if (turbo.isAbort(e)) throw e;
     const trace = e.trace || [];
-    const err = noStream(dub, trace.filter(t => t.kind !== 'cancelled').map(t => t.k + ': ' + clean(t.msg || t.kind, 80)));
-    err.trace = pubTrace(trace);
+    const err = Object.assign(noStream(dub, trace.filter(t => t.kind !== 'cancelled').map(t => t.k + ': ' + clean(t.msg || t.kind, 80))), { trace: pubTrace(trace) });
     let tried = trace.filter(t => t.kind !== 'budget' && t.kind !== 'cancelled').map(t => t.k);
     if (!tried.length) tried = trace.filter(t => t.kind === 'budget').map(t => t.k);          // never loop on a source that cannot fit the request budget
     const rest = order.filter(k => !tried.includes(k));
-    if (rest.length) { err.retry = true; err.skip = skip.concat(tried).join(','); }          // the app continues with the sources not tried yet
+    if (rest.length) Object.assign(err, { retry: true, skip: skip.concat(tried).join(',') }); // continue with sources not tried yet
     throw err;
   }
 }
@@ -540,7 +542,7 @@ const alClientId = () => String((typeof process !== 'undefined' && process.env &
 const AL_TTL = 10 * 60 * 1000;
 function alCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 async function alStart(origin) {
-  if (!alClientId()) { const e = new Error('AniList is not set up on this server yet (ANILIST_CLIENT_ID is empty).'); e.status = 501; throw e; }
+  if (!alClientId()) throw Object.assign(new Error('AniList is not set up on this server yet (ANILIST_CLIENT_ID is empty).'), { status: 501 });
   const code = alCode();
   await accounts.store.set('al:' + code, { at: Date.now(), token: null }, AL_TTL);
   return { code, url: origin + '/link.html', expiresIn: AL_TTL / 1000, persistent: accounts.store.persistent() };
@@ -570,11 +572,11 @@ async function pairPoll(code) {
   return { status: 'ok', playlist: v.data };
 }
 async function pairPut(b) {
-  const code = cleanCode(b && b.code), bad = m => { const e = new Error(m); e.status = 400; return e; };
+  const code = cleanCode(b && b.code), bad = m => Object.assign(new Error(m), { status: 400 });
   const str = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
   if (!code) throw bad('Missing code');
   const v = await accounts.store.get('ip:' + code);
-  if (!v || Date.now() - v.at > IP_TTL) { const e = new Error('That code has expired — start again on the TV.'); e.status = 410; throw e; }
+  if (!v || Date.now() - v.at > IP_TTL) throw Object.assign(new Error('That code has expired — start again on the TV.'), { status: 410 });
   const name = str(b.name, 60);
   let data;
   if (b.kind === 'xtream') {
@@ -604,9 +606,9 @@ async function pairPut(b) {
 async function alPut(b) {
   const code = String((b && b.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const token = String((b && b.token) || '');
-  if (!code || token.length < 20 || token.length > 4000) { const e = new Error('Missing code or token'); e.status = 400; throw e; }
+  if (!code || token.length < 20 || token.length > 4000) throw Object.assign(new Error('Missing code or token'), { status: 400 });
   const v = await accounts.store.get('al:' + code);
-  if (!v || Date.now() - v.at > AL_TTL) { const e = new Error('That code has expired — start again on the TV.'); e.status = 410; throw e; }
+  if (!v || Date.now() - v.at > AL_TTL) throw Object.assign(new Error('That code has expired — start again on the TV.'), { status: 410 });
   await accounts.store.set('al:' + code, { at: v.at, token, expiresIn: parseInt(b.expiresIn, 10) || null }, AL_TTL);
   return { ok: true };
 }
@@ -683,7 +685,7 @@ async function proxy(req, res, q, origin) {
     if (!r.ok || !r.body) return send(res, r.ok ? 502 : r.status, { error: 'upstream unavailable (' + r.status + ')' }, 'no-store');
     res.setHeader('Content-Type', 'text/xml; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
     if (typeof res.sendWebStream === 'function' && typeof DecompressionStream === 'function') return res.sendWebStream(r.body.pipeThrough(new DecompressionStream('gzip')));
-    const zlib = require('zlib'), { Readable } = require('stream'), gz = zlib.createGunzip(), src = Readable.fromWeb(r.body);
+    const zlib = require('node:zlib'), gz = zlib.createGunzip(), src = Readable.fromWeb(r.body);
     res.statusCode = 200; res.on('close', () => { src.destroy(); gz.destroy(); });
     src.on('error', () => res.end()); gz.on('error', () => res.end());
     return src.pipe(gz).pipe(res);
@@ -712,7 +714,6 @@ async function proxy(req, res, q, origin) {
   res.statusCode = r.status;
   if (!r.body) return res.end();
   if (typeof res.sendWebStream === 'function') return res.sendWebStream(r.body);   // Cloudflare Workers: pass the stream straight through
-  const { Readable } = require('stream');
   const stream = Readable.fromWeb(r.body);
   res.on('close', () => stream.destroy());
   stream.on('error', () => res.end());

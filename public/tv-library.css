@@ -23,12 +23,12 @@
 .cinema-tv .catalogue-slot { overflow-anchor: none; }
 .cinema-tv #viewBrowse, .cinema-tv #viewSettings {
   color: #f7f7fb;
-  background: #080a10;
+  background: #000;
 }
 .cinema-tv .library-wash {
   position: absolute; left: 0; right: 0; top: 0; height: 36rem;
   overflow: hidden; pointer-events: none;
-  background: radial-gradient(ellipse at 76% 2%, #28263b, #10141e 44%, #080a10 76%);
+  background: #000;
 }
 .cinema-tv .library-wash img, .cinema-tv .settings-scene img,
 .cinema-tv .collection-tile > img {
@@ -37,7 +37,7 @@
 .cinema-tv .library-wash img.art-ready { opacity: .36; object-position: 50% 26%; }
 .cinema-tv .library-wash:after {
   content: ""; position: absolute; top: 0; bottom: 0; left: 0; right: 0;
-  background: linear-gradient(0deg,#080a10 0%,rgba(8,10,16,.68) 45%,rgba(8,10,16,.24)),linear-gradient(90deg,#080a10,rgba(8,10,16,.15) 75%);
+  background: linear-gradient(0deg,#000 0%,rgba(0,0,0,.68) 45%,rgba(0,0,0,.24)),linear-gradient(90deg,#000,rgba(0,0,0,.15) 75%);
 }
 .cinema-tv #viewBrowse .pagehead, .cinema-tv #browseSections, .cinema-tv #genrePanel { position: relative; }
 .cinema-tv #viewBrowse .pagehead { padding: 7.2rem 3.5rem .8rem; }
@@ -100,19 +100,18 @@
 .cinema-tv #genrePanel .card.focused .poster { box-shadow: 0 0 0 .16rem #ff765f; }
 .cinema-tv #genrePanel .card.focused .ct { color: #f9f9fa; }
 
-.cinema-tv #viewSettings { background: linear-gradient(115deg,#101520,#090b12 53%,#0e111a); }
 .cinema-tv .settings-intro {
   position: fixed; left: 0; top: 5rem; bottom: 0; width: 43%; overflow: hidden; pointer-events: none;
 }
 .cinema-tv .settings-scene {
   position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  background: radial-gradient(ellipse at 3% 35%,#333347,#202838 40%,#0b0d15 73%);
+  background: #000;
 }
 .cinema-tv .settings-scene img.art-ready { opacity: .84; object-position: 48% 38%; }
 .cinema-tv .settings-scene:after {
   content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  background: linear-gradient(0deg,#0a0c13 0%,rgba(9,11,18,.88) 22%,rgba(9,11,18,.48) 55%,rgba(9,11,18,.14) 80%),
-    linear-gradient(90deg,rgba(9,11,18,.05) 12%,rgba(9,11,18,.06) 45%,#0a0c13 100%);
+  background: linear-gradient(0deg,#000 0%,rgba(0,0,0,.88) 22%,rgba(0,0,0,.48) 55%,rgba(0,0,0,.14) 80%),
+    linear-gradient(90deg,rgba(0,0,0,.05) 12%,rgba(0,0,0,.06) 45%,#000 100%);
 }
 .cinema-tv .settings-copy { position: absolute; left: 3.6rem; right: 3.6rem; bottom: 6rem; }
 .cinema-tv .settings-copy h2 { font-size: 3.9rem; }

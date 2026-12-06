@@ -9,6 +9,7 @@ const ELEPHANT_TMDB = 289510;
 const FACSIMILE_TOKEN = ['fixture', 'bearer'].join('-');
 const CINEMETA = 'v3-cinemeta.strem.io';
 const TMDB = 'api.themoviedb.org';
+const ARAB = 'arabcinemeta.osamayousry.com';
 const fakhrCinemeta = { imdb_id: FAKHR_IMDB, moviedb_id: FAKHR_TMDB, name: 'Pride of the Delta', year: 2026, poster: 'https://example.test/poster.jpg' };
 
 function upstream(t, handle, { token } = {}) {
@@ -51,12 +52,53 @@ test('keyless home has separate verified Egyptian film and series shelves even w
   const calls = upstream(t, () => new Response(null, { status: 503 }));
   const films = (await home('movie')).rows.find(row => row.title === 'Egyptian Movies');
   const shows = (await home('series')).rows.find(row => row.title === 'Egyptian TV Shows');
-  assert.deepEqual(films?.items.map(item => [item.id, item.title, item.titleEn]), [[ELEPHANT_IMDB, 'الفيل الأزرق', 'The Blue Elephant']]);
+  assert.deepEqual(films?.items.map(item => [item.id, item.title, item.titleEn]), [[ELEPHANT_IMDB, 'الفيل الأزرق', 'The Blue Elephant'], ['tt43641011', 'خلي بالك من نفسك', 'Take Care of Yourself']]);
   assert.deepEqual(shows?.items.map(item => item.id), [FAKHR_IMDB]);
-  assert.ok(calls.every(({ url }) => url.hostname === CINEMETA));
+  assert.ok(calls.every(({ url }) => [CINEMETA, ARAB].includes(url.hostname)));
+});
+
+test('a thin TMDB shelf fills from the Egyptian catalogue, not other Arabic countries', async t => {
+  const imdb = 'tt1173901', foreign = 'tt52843445';
+  const calls = upstream(t, (url, init) => {
+    if (url.hostname !== ARAB) return new Response(null, { status: 503 });
+    assert.ok(!init.headers.Authorization);
+    if (url.pathname === '/catalog/movie/elcinema-top-egyptian-films-21st-century.json') {
+      return { metas: [{ id: imdb }, { id: imdb }, { id: foreign }, { id: '../../wrong' }] };
+    }
+    const id = url.pathname === `/meta/movie/${imdb}.json` ? imdb : foreign;
+    return { meta: { id, type: 'movie', name: 'الجزيرة', originalTitle: 'The Island', country: id === imdb ? 'Egypt, EG' : 'Saudi Arabia',
+      language: 'Arabic', releaseInfo: '2007', poster: 'https://image.tmdb.org/t/p/w500/example.jpg',
+      links: [{ category: 'External ID', url: 'https://www.themoviedb.org/movie/58476' }] } };
+  });
+  const row = (await home('movie')).rows.find(r => r.title === 'Egyptian Movies');
+  assert.deepEqual(row.items.map(x => x.id), [ELEPHANT_IMDB, 'tt43641011', imdb]);
+  assert.deepEqual(row.items.slice(2).map(x => [x.titleAr, x.titleEn, x.originCountry, x.tmdb, x.catalogId]), [['الجزيرة', 'The Island', 'EG', null, null]]);
+  assert.equal(calls.filter(({ url }) => url.hostname === ARAB).length, 3);
 });
 
 const english = title => ({ iso_639_1: 'en', iso_3166_1: 'US', data: { title, name: title } });
+
+test('Egyptian fallback finds a bilingual show but does not serve uncorroborated episodes', async t => {
+  const id = 'tt27449273';
+  upstream(t, url => {
+    if (url.hostname === CINEMETA && url.pathname === `/meta/series/${id}.json`) return { meta: { id, videos: [{ season: 1, number: 1, firstAired: '2023-03-23' }] } };
+    if (url.hostname !== ARAB) return Response.error();
+    if (url.pathname.startsWith('/catalog/series/elcinema-search-series/')) return { metas: [{ id }] };
+    if (url.pathname !== `/meta/series/${id}.json`) return Response.error();
+    return { meta: { id, type: 'series', name: 'جعفر العمدة', originalTitle: 'Gaafar El Omda', country: 'Egypt, EG',
+      language: 'Arabic', links: [{ category: 'External ID', url: 'https://www.themoviedb.org/tv/218739' }],
+      videos: [{ id: `${id}:1:1`, season: 1, episode: 1, title: 'الحلقة 1', released: '2023-03-23T00:00:00Z' },
+        { id: `${FAKHR_IMDB}:1:2`, season: 1, episode: 2, title: 'Wrong work' }] } };
+  });
+  for (const term of ['جعفر العمدة', 'Gaafar El Omda']) {
+    const matches = await search(term, 'series');
+    assert.deepEqual(matches.map(x => [x.id, x.titleAr, x.titleEn]), [[id, 'جعفر العمدة', 'Gaafar El Omda']]);
+  }
+  const result = await seriesMeta(id, { tmdb: 218739 });
+  assert.deepEqual(result.seasons, [{ s: 1, eps: [{ e: 1, name: '', aired: '2023-03-23' }] }]);
+  assert.equal(result.tmdb, null, 'do not inherit a TV mapping from uncorroborated episode metadata');
+  assert.deepEqual((await seriesMeta(id, { tmdb: FAKHR_TMDB })).seasons, result.seasons);
+});
 
 test('home discovers only Arabic Egyptian films with a bounded number of verified lookups', async t => {
   // These two IDs are different films with the same English title. The fixture omits
@@ -76,18 +118,18 @@ test('home discovers only Arabic Egyptian films with a bounded number of verifie
       assert.equal(url.searchParams.get('with_origin_country'), 'EG');
       assert.equal(url.searchParams.get('with_original_language'), 'ar');
       assert.equal(url.searchParams.get('language'), 'ar-EG');
-      return { results: [599672, 599672, 112956, 632725, ...Array.from({ length: 30 }, (_, i) => i + 1)].map(id => ({ id })) };
+      return { results: [599672, 599672, 112956, 632725, 632726, ...Array.from({ length: 30 }, (_, i) => i + 1)].map(id => ({ id })) };
     }
     if (url.pathname === '/3/movie/599672') return sequel;
     if (url.pathname === '/3/movie/112956') return { ...sequel, id: 112956, original_language: 'th', origin_country: ['TH'] };
     if (url.pathname === '/3/movie/632725') return { ...sequel, id: 632725, origin_country: ['LB'] };
+    if (url.pathname === '/3/movie/632726') return { ...sequel, id: 632726, origin_country: ['EG', 'SA'] };
     return { ...sequel, id: 599672 }; // malformed upstream reply: returned ID differs from requested ID
   }, { token: FACSIMILE_TOKEN });
   const data = await home('movie');
   assert.equal(data.rows[0].title, 'Popular This Week');
   const films = data.rows.find(row => row.title === 'Egyptian Movies').items;
-  assert.equal(films.length, 2);
-  assert.deepEqual(films.map(film => film.id), ['tmdb:movie:599672', ELEPHANT_IMDB]);
+  assert.deepEqual(films.map(film => film.id), ['tmdb:movie:599672', ELEPHANT_IMDB, 'tt43641011']);
   assert.equal(films[0].title, 'الفيل الأزرق 2');
   assert.equal(films[0].titleEn, 'The Blue Elephant 2');
   assert.equal(films[0].imdbId, null);
@@ -193,7 +235,7 @@ test('verified seed TV series resolves with Cinemeta when no TMDB token is confi
   assert.equal(result.tmdb, FAKHR_TMDB);
   assert.equal(result.title, 'فخر الدلتا');
   assert.equal(result.titleEn, 'Fakhr El Delta');
-  assert.ok(calls.every(({ url }) => url.hostname === CINEMETA));
+  assert.deepEqual(calls.map(({ url }) => url.hostname), [CINEMETA]);
 });
 
 test('a TMDB 429 cancels pending lookups and returns Cinemeta with the verified seed', { timeout: 1000 }, async t => {

@@ -151,6 +151,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   function paintAirBadges() { var cs = document.querySelectorAll('#rows .card, #listGrid .card, #searchGrid .card'); for (var i = 0; i < cs.length; i++) paintAir(cs[i]); }
   function tname(a) { return a.titleAr && isVid(a) ? a.titleAr : a.titleRomaji && cardPref('ea_tlang', 'en') === 'romaji' ? a.titleRomaji : a.title; }
   function titleEnglish(a) { return a && a.titleAr && a.titleEn && a.titleEn !== a.titleAr ? a.titleEn : ''; }
+  function isEgyptianArabic(a) { return isVid(a) && a.originCountry === 'EG' && a.originalLanguage === 'ar' && !!a.titleAr; }
   function keyOf(a) { return (a.kind === 'movie' ? 'm:' : a.kind === 'tv' ? 't:' : 'a:') + a.id; }
   function slim(a) {
     return { id: a.id, kind: isVid(a) ? a.kind : 'anime', mal: a.mal || null, title: a.title, titleRomaji: a.titleRomaji, titleAr: a.titleAr || null, titleEn: a.titleEn || null, tmdb: a.tmdb || null, catalogId: a.catalogId || null, imdbId: a.imdbId || null, metadataOnly: !!a.metadataOnly, cover: a.cover, coverSm: a.coverSm || null, banner: a.banner, color: a.color,
@@ -308,6 +309,10 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       return location.origin + (scope ? scope[0] : '');
     }
     return POPCORN_API_URL;
+  }
+  function streamServerStatus() {
+    if (!apiBase()) return 'Stream server: not configured';
+    return store.get('ea_popcorn_server', '') ? 'Stream server: custom address saved' : 'Stream server: configured automatically';
   }
   // Stability: every API call has a time limit (a hung connection never leaves the screen waiting forever), and a plain GET gets one more try after a dropped connection or a 502/503/504
   function delay(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
@@ -917,11 +922,11 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (!grid || !openGenre) return;
     if (openGenre === 'Arabic') {
       ['movie', 'tv'].forEach(function (kind) {
-        var items = entries.filter(function (e) { return e.a.kind === kind && e.a.titleAr; }).map(function (e) { return e.a; });
+        var items = entries.filter(function (e) { return e.a.kind === kind && isEgyptianArabic(e.a); }).map(function (e) { return e.a; });
         if (!items.length) return;
         var deck = $('arabic-' + kind);
         if (!deck) {
-          grid.appendChild(el('h3', 'browse-arabic-heading', kind === 'movie' ? 'أفلام عربية · Arab Movies' : 'مسلسلات عربية · Arab Series'));
+          grid.appendChild(el('h3', 'browse-arabic-heading', kind === 'movie' ? 'أفلام مصرية · Egyptian Movies' : 'مسلسلات مصرية · Egyptian Series'));
           deck = el('div', 'cards browse-arabic-row'); deck.id = 'arabic-' + kind; grid.appendChild(deck);
         }
         items.slice(0, 24).forEach(function (a) {
@@ -987,13 +992,17 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (more.firstChild) { var expand = el('button', 'browse-item focusable', 'More'); expand.__browseToggle = more; expand.setAttribute('aria-expanded', 'false'); tools.appendChild(expand); }
     box.appendChild(tools); box.appendChild(group); box.appendChild(more);
     var added = Object.create(null), available = catalogues.filter(function (c) { return catOn(c.tab); });
-    var missing = available.filter(function (c) { return !state.cache[c.mode]; }), pending = missing.length;
+    // Revalidate on entry; retain cached rows on transient failure, and only
+    // commit artwork for a collection after its latest request has settled.
+    var waiting = Object.create(null), pending = available.length;
+    available.forEach(function (c) { waiting[c.mode] = true; });
     function updateGenres() {
       if (visit !== genreVisit || state.tab !== 'browse') return;
       var entries = catalogueTitles(), found = Object.create(null);
       tiles.forEach(function (tile) {
-        if (tile.img.__artReady || tile.img.__artLoading) return;
-        libraryArtwork(tile.img, tile.mode === 'arabic' ? entries.filter(function (e) { return e.a.titleAr; }) : popularArtworkChoices(tile.mode, tile.mode), function (art) {
+        if (tile.img.__artReady || tile.img.__artLoading || waiting[tile.mode] ||
+            (tile.mode === 'arabic' && (waiting.movies || waiting.tv))) return;
+        libraryArtwork(tile.img, tile.mode === 'arabic' ? entries.filter(function (e) { return isEgyptianArabic(e.a); }) : popularArtworkChoices(tile.mode, tile.mode), function (art) {
           if (visit !== genreVisit || state.tab !== 'browse') return;
           rememberArtwork(tile.mode, art.a);
           tile.credit.textContent = art.title;
@@ -1014,9 +1023,9 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       if (openGenre) fillGenreGrid(entries);
     }
     updateGenres();
-    missing.forEach(function (c) {
-      function done() { pending--; updateGenres(); }
-      requestCatalogue(c).then(done, done);
+    available.forEach(function (c) {
+      function done() { delete waiting[c.mode]; pending--; updateGenres(); }
+      requestCatalogue(c, true).then(done, done);
     });
     if (focusContent !== false) setFocus(box.querySelector('.focusable'));
   }
@@ -1477,7 +1486,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (t === 'history') renderHistory();
     if (t === 'direct') { renderDirect(focusContent); }
     if (t === 'account') renderAccount();
-    if (t === 'settings') { paintTipsBtn(); paintSetSubs(); paintSettingsApp(); paintExtras(); paintProf(); $('serverInput').value = store.get('ea_popcorn_server', ''); $('setUsing').textContent = 'Currently using: ' + apiBase(); $('setSave').innerHTML = ic('check') + 'Save'; $('setTest').innerHTML = ic('play') + 'Test streams'; $('setReset').innerHTML = 'Reset'; if ($('setEveryday')) toggleSettingsAdvanced(false); else cineSettings(); if (focusContent !== false) setFocus(($('setEveryday') || (UI_CINE || ED_LITE ? $('setCustomize') : $('setApp'))).firstChild || $('serverInput')); }
+    if (t === 'settings') { paintTipsBtn(); paintSetSubs(); paintSettingsApp(); paintExtras(); paintProf(); $('serverInput').value = store.get('ea_popcorn_server', ''); $('setUsing').textContent = streamServerStatus(); $('setSave').innerHTML = ic('check') + 'Save'; $('setTest').innerHTML = ic('play') + 'Test streams'; $('setReset').innerHTML = 'Reset'; if ($('setEveryday')) toggleSettingsAdvanced(false); else cineSettings(); if (focusContent !== false) setFocus(($('setEveryday') || (UI_CINE || ED_LITE ? $('setCustomize') : $('setApp'))).firstChild || $('serverInput')); }
     if (focusContent && isHomeTab(t) && state.hero.length) setFocus($('heroPlay'));
     if (focusContent && t === 'list') { var f = $('listGrid').firstChild; if (f) setFocus(f); }
     if (focusContent && t === 'history') { var hb = $('clearHist'); setFocus($('histGrid').firstChild || hb); }
@@ -2972,10 +2981,10 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   }
   // Hosted embed player (iframe). Used for movies when no direct file exists; Back always exits.
   var EMBED_NAMES = [[/vidfast/, 'VidFast'], [/vidcore/, 'VidCore'], [/videasy/, 'Videasy'], [/cinesrc/, 'CineSrc'], [/vidlink/, 'VidLink'], [/2embed/, '2Embed'], [/multiembed|streamingnow/, 'SuperEmbed'],
-                     [/vidsrc\.mov/, 'VidSrc.mov'], [/bingeapi/, 'BingeAPI'], [/vidzee/, 'VidZee'], [/vidrock/, 'VidRock'], [/111movies/, '111Movies'], [/cinemaos/, 'CinemaOS'], [/nontongo/, 'NontonGo'], [/rivestream/, 'Rive'], [/vidsrc\.su/, 'VidSrc.su'], [/embed\.su/, 'Embed.su'], [/moviesapi\.club/, 'MoviesAPI']];
+                     [/vidsrc\.mov/, 'VidSrc.mov'], [/bingeapi/, 'BingeAPI'], [/^akwam\.ss$/, 'Akwam'], [/vidzee/, 'VidZee'], [/vidrock/, 'VidRock'], [/111movies/, '111Movies'], [/cinemaos/, 'CinemaOS'], [/nontongo/, 'NontonGo'], [/rivestream/, 'Rive'], [/vidsrc\.su/, 'VidSrc.su'], [/embed\.su/, 'Embed.su'], [/moviesapi\.club/, 'MoviesAPI']];
   function embedNameOf(url) { var host = hostOf(url); for (var i = 0; i < EMBED_NAMES.length; i++) if (EMBED_NAMES[i][0].test(host)) return EMBED_NAMES[i][1]; return 'Hosted player'; }
-  function hostedFailure(reason) {
-    var next = (state.mvia === 'auto' || state.mvia === 'custom') && (state.embedAttempts || 0) < 4 && state.embeds[(state.embedIdx || 0) + 1];
+  function hostedFailure(reason, requested) {
+    var next = (requested || ((state.mvia === 'auto' || state.mvia === 'custom') && (state.embedAttempts || 0) < 6)) && state.embeds[(state.embedIdx || 0) + 1];
     var at = state.cin && state.cin.t > 1 ? state.cin.t : state.embedResume || 0;
     if (next) {
       state.embedResume = at;
@@ -2986,6 +2995,18 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       hideEmbed();
       showPlayFail(reason, at);
     }
+  }
+  function armHostedStartup(f, tk, delay) {
+    clearTimeout(state.embedDog);
+    state.embedDog = setTimeout(function () {
+      if (tk !== state.token || !state.embed || $('embedFrame') !== f || state.embedMoved || state.embedPausedByUser ||
+          (state.mvia !== 'auto' && state.mvia !== 'custom')) return;
+      // A loaded opaque iframe might be playing normally. Silence is a failure
+      // signal only for known telemetry providers; explicit internal errors count even while focused.
+      if (!state.embedRetrying && (state.providerFocus || (state.embedLoaded && !state.embedExpected && !state.embedHeard))) return;
+      if (OLD_ENGINE) { hideEmbed(); showOldEng(true); }
+      else hostedFailure('the provider did not start playback');
+    }, delay);
   }
   // Keep external players inside the sandbox. A provider that refuses it does not get elevated permissions.
   function startEmbed(url, customName) {
@@ -2998,12 +3019,16 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
           dest.origin === location.origin || dest.origin === new URL(apiBase(), location.href).origin) throw new Error('unsafe player address');
     } catch (e) { hostedFailure('the player address is not allowed'); return; }
     url = dest.href;
+    var choice = state.embeds[state.embedIdx || 0];
+    var clickToPlay = choice && choice.clickToPlay && choice.url === url && dest.hostname === 'akwam.ss' && /^\/watch\/\d+\/\d+\//.test(dest.pathname);
     stopVideo();
     state.mclock = null; state.embed = true; state.embedKind = !customName && dest.hostname === 'bingeapi.st' ? 'binge' : !customName && dest.hostname === 'cinesrc.st' ? 'cinesrc' : 'vidcore';   // generic transport is accepted only from this frame's registered origin
     state.embedName = customName || embedNameOf(url);
     if ($('pSub')) $('pSub').textContent = 'Server: ' + srvName(state.embedName);
     state.cin = { t: 0, d: 0, paused: true, stamp: performance.now(), live: false };
     state.vcNoCmd = false; state.vcChk = null; state.embedHeard = false; state.providerFocus = false;
+    state.embedRetrying = false; state.embedLoaded = false;
+    state.embedExpected = !customName && /^(?:cinesrc\.st|vidfast\.vc|vidcore\.io|player\.videasy\.to|bingeapi\.st)$/.test(dest.hostname);
     state.playFail = false; state.embedOrigin = dest.origin; state.src = null; state.pPlay = null;
     $('player').removeAttribute('data-provider-focus'); focusPlayback();
     // A new WindowProxy lets us reject late 'ended' messages from the previous provider or episode.
@@ -3012,10 +3037,15 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     f.className = 'show';
 
     pmsg('Opening player…', true);
-    var frameLoaded = false;
-    f.onload = function () { if (state.embed && $('embedFrame') === f) { frameLoaded = true; if (!state.providerFocus) { focusPlayback(); pmsg('', false); } } };
+    f.onload = function () {
+      if (!state.embed || $('embedFrame') !== f) return;
+      state.embedLoaded = true;
+      if (state.providerFocus) return;
+      focusPlayback(); pmsg('', false);
+      if (clickToPlay) toast('Akwam · Select Play for the provider controls');
+    };
     f.onerror = function () {
-      if (!state.embed || f.getAttribute('src') !== url) return;
+      if (!state.embed || $('embedFrame') !== f || f.getAttribute('src') !== url) return;
       hostedFailure('the provider could not open');
     };
     f.src = url;
@@ -3023,26 +3053,15 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     paintHostedControls();
     clearInterval(state.ebarTick); state.ebarTick = setInterval(paintHostedControls, 500);
     clearInterval(state.vcPoll); if (state.embedKind === 'vidcore') state.vcPoll = setInterval(function () { cinSend('getStatus'); }, 2000);
-    setTimeout(function () { if (state.embed && f.getAttribute('src') === url) pmsg('', false); }, 6000);
-    var etk = state.token; clearTimeout(state.embedDog);                  // watchdog: a player that never says a word did not start
-    state.embedDog = setTimeout(function () {
-      if (etk !== state.token || !state.embed || state.embedHeard || state.providerFocus || (state.mvia !== 'auto' && state.mvia !== 'custom')) return;
-      if (OLD_ENGINE) { hideEmbed(); showOldEng(true); }
-      else if (!frameLoaded || !customName && /^(CineSrc|VidFast|VidCore|Videasy|BingeAPI)$/.test(state.embedName)) hostedFailure('the provider did not respond');
-    }, OLD_ENGINE ? 16000 : state.embedKind === 'binge' ? 20000 : 12500);
-    // Only providers with a playback clock can be checked for stalled startup.
-    clearTimeout(state.embedStall); clearInterval(state.embedMoveIv);
+    setTimeout(function () { if (state.embed && $('embedFrame') === f) pmsg('', false); }, 6000);
+    clearInterval(state.embedMoveIv);
     state.embedMoved = false; state.embedPausedByUser = false; state.embedLastT = null;
     state.embedMoveIv = setInterval(function () {
       var t = state.cin ? +state.cin.t || 0 : 0;
       if (state.embedLastT !== null && t > state.embedLastT + 0.5) state.embedMoved = true;
       state.embedLastT = t;
     }, 1000);
-    state.embedStall = setTimeout(function () {
-      if (etk !== state.token || !state.embed || state.embedMoved || state.providerFocus || state.embedPausedByUser || OLD_ENGINE) return;
-      if (state.mvia && state.mvia !== 'auto' && state.mvia !== 'custom') return;       // a source the viewer picked is kept
-      if (state.embedHeard) hostedFailure('the provider did not start playback');
-    }, state.embedKind === 'binge' ? 26000 : 18500);
+    armHostedStartup(f, state.token, clickToPlay ? 45000 : state.embedKind === 'binge' ? 26000 : 15000);
     startSubLoop();                                  // OpenSubtitles overlay, locked to the player clock
     subSetStream([]);
     osFetchList();
@@ -3051,7 +3070,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     state.mclock = null; state.embed = false; state.embedKind = null; $('player').removeAttribute('data-embed');
     $('embedSubs').textContent = ''; state.providerFocus = false; state.vcChk = null;
     $('player').removeAttribute('data-provider-focus'); $('player').removeAttribute('data-host-controls');
-    clearInterval(state.ebarTick); clearInterval(state.vcPoll); clearTimeout(state.embedDog); clearTimeout(state.embedStall); clearInterval(state.embedMoveIv);
+    clearInterval(state.ebarTick); clearInterval(state.vcPoll); clearTimeout(state.embedDog); clearInterval(state.embedMoveIv);
     var f = $('embedFrame');
     f.onload = f.onerror = null;
     if (f.className !== '') { f.className = ''; f.removeAttribute('src'); }
@@ -3574,6 +3593,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   });
   function leaveProvider() {
     state.providerFocus = false; $('player').removeAttribute('data-provider-focus');
+    if ((state.embedExpected || state.embedHeard || !state.embedLoaded) && !state.embedMoved && !state.embedRetrying) armHostedStartup($('embedFrame'), state.token, 6000);
     focusPlayback(); hud();
   }
   function hostTransport() {
@@ -3626,7 +3646,11 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (fromFrame && state.embed && state.embedKind === 'binge') {
       var msg = PopcornStreamHealth.bingeEvent(raw, e.origin), clock = state.cin;
       if (!msg) return;
-      if (msg.event === 'retrying') { pmsg('Trying another internal server…', true); return; }
+      if (msg.event === 'retrying') {
+        if (!state.embedRetrying && state.embedMoved) armHostedStartup($('embedFrame'), state.token, 18000);
+        state.embedRetrying = true; state.embedMoved = false; state.embedLastT = null;
+        pmsg('Trying another internal server…', true); return;
+      }
       if (msg.event === 'exhausted') { hostedFailure('the internal servers had no working stream'); return; }
       if (msg.event === 'serverchange') { if (!state.embedMoved) pmsg('Opening internal server…', true); return; }
       if (msg.event === 'ended') { if (state.embedMoved) embedEnded(); return; }
@@ -3635,7 +3659,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       if (msg.event === 'duration' && isFinite(+msg.value)) clock.d = Math.max(0, +msg.value);
       if ((msg.event === 'time' || msg.event === 'seek') && isFinite(+msg.value)) {
         var nextTime = Math.max(0, +msg.value);
-        if (msg.event === 'time' && nextTime > clock.t + .25) { state.embedMoved = true; clock.paused = false; pmsg('', false); }
+        if (msg.event === 'time' && nextTime > clock.t + .25) { state.embedMoved = true; state.embedRetrying = false; clock.paused = false; pmsg('', false); }
         clock.t = nextTime; clock.stamp = performance.now();
       }
       hostReport(); return;
@@ -4211,6 +4235,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     rows = rows.filter(function (r) { return r && (state.menuPage === 'advanced' ? !basic[r.key] : basic[r.key]); });
     if (state.menuPage === 'advanced') {
       if (state.embed) rows.unshift({ label: 'Provider controls', value: 'Open', change: vcFocus, action: true });
+      if (state.embed && state.embeds[(state.embedIdx || 0) + 1]) rows.unshift({ label: 'Next server', value: 'Try', change: function () { closeMenu(); hostedFailure('the player could not open', true); }, action: true });
       if (!state.embed && document.pictureInPictureEnabled) rows.push({ label: 'Picture in picture', value: 'Open', change: togglePip, action: true });
       if (!state.embed && video.webkitShowPlaybackTargetPicker) rows.push({ label: 'AirPlay', value: 'Open', change: airplay, action: true });
     } else {
@@ -4406,7 +4431,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   // Look up the next episode's stream while this one plays, so "next episode" starts instantly
   function movieSourceParams(a, ep, startAt) {
     return ext({ action: 'movie_sources', via: isTv(a) && state.mvia === 'archive' ? 'auto' : state.mvia || 'auto',
-      id: a.imdbId || a.id, title: a.titleEn || a.title, year: a.year || '', quality: state.mq !== 'auto' ? state.mq : '',
+      id: a.imdbId || a.id, tmdb: a.tmdb || '', title: a.titleEn || a.title, year: a.year || '', quality: state.mq !== 'auto' ? state.mq : '',
       t: startAt > 5 ? Math.floor(startAt) : '', addons: addonsParam(), cinepro: cineproUrl(), p2p: p2pOn() && p2pServer() ? 1 : 0 },
       isTv(a) ? { type: 'series', s: tvS(ep), e: tvE(ep) } : {});
   }
@@ -5010,8 +5035,8 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       if (isTv(h) && !p) { loadTvMeta(h).then(function () { play(h, tvFirst(h)); }, function () { play(h, 1001); }); return; }
       play(h, h.kind === 'movie' ? 1 : (p ? p.ep : 1)); } return; }
     if (e.id === 'heroInfo') { var h2 = state.hero[state.heroIdx]; if (h2) openDetail(h2); return; }
-    if (e.id === 'setSave') { store.set('ea_popcorn_server', $('serverInput').value.trim()); $('setUsing').textContent = 'Currently using: ' + apiBase(); toast('Saved'); state.cache = {}; loadHome(true); return; }
-    if (e.id === 'setReset') { store.set('ea_popcorn_server', ''); $('serverInput').value = ''; $('setUsing').textContent = 'Currently using: ' + apiBase(); toast('Reset to default'); state.cache = {}; loadHome(true); return; }
+    if (e.id === 'setSave') { store.set('ea_popcorn_server', $('serverInput').value.trim()); $('setUsing').textContent = streamServerStatus(); toast('Saved'); state.cache = {}; loadHome(true); return; }
+    if (e.id === 'setReset') { store.set('ea_popcorn_server', ''); $('serverInput').value = ''; $('setUsing').textContent = streamServerStatus(); toast('Reset to default'); state.cache = {}; loadHome(true); return; }
     if (e.id === 'setTest') { testStreams(); return; }
     if (e.id === 'noticeOk') { hideNotice(false); return; }
     if (e.id === 'noticeNever') { hideNotice(true); return; }
@@ -5102,7 +5127,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   function testStreams() {
     var out = $('setOut'); out.textContent = 'Testing every scraper (can take ~30s)…';
     store.set('ea_popcorn_server', $('serverInput').value.trim());
-    $('setUsing').textContent = 'Currently using: ' + apiBase();
+    $('setUsing').textContent = streamServerStatus();
     api({ action: 'debug', title: 'Solo Leveling', alt: 'Ore dake Level Up na Ken', ep: 1 }).then(function (d) {
       out.innerHTML = d.providers.map(function (p) {
         return p.ok ? '<span class="ok">' + ic('check', 'Available') + ' ' + esc(p.provider) + '  ' + p.ms + 'ms</span>'
@@ -5405,6 +5430,11 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   $('searchInput').addEventListener('blur', function () { if (searchComposing) { searchComposing = false; queueSearch(); } });
   ['viewHome', 'viewSearch', 'viewList', 'viewHistory', 'viewAccount', 'viewSettings', 'viewSchedule', 'viewSports', 'viewDream'].forEach(function (id) {
     $(id).addEventListener('scroll', function () { $('nav').className = this.scrollTop > 40 ? 'solid' : ''; });
+  });
+  window.addEventListener('online', function () {
+    if (!apiBase() || state.tab !== state.view) return;
+    if (state.tab === 'browse' && !openGenre) renderBrowse(false);
+    else if (isHomeTab(state.tab) && $('retryHome')) loadHome(true);
   });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden || state.view !== 'player' || (EA.live && EA.live.playing()) || (window.AVP && AVP.active())) return;

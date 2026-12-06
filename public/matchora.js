@@ -26,7 +26,8 @@
 
   // ---------------------------------------------------------------- errors
   function MatchoraError(kind, message, extra) {
-    var e = new Error(message); e.name = 'MatchoraError'; e.kind = kind;                          // kinds: rate, upstream, timeout, offline, malformed, unknown, http
+    // Kinds: rate, upstream, timeout, offline, malformed, unknown, http.
+    var e = Object.assign(new Error(message), { name: 'MatchoraError', kind: kind });
     if (extra) for (var k in extra) if (extra.hasOwnProperty(k)) e[k] = extra[k];
     return e;
   }
@@ -368,5 +369,6 @@
     feedsOf: feedsOf, channelTerms: channelTerms, normName: normName, nameScore: nameScore,
     sportsOf: sportsOf, effectiveSport: effectiveSport, leaguesOf: leaguesOf, leagueRank: leagueRank, effectiveLeague: effectiveLeague, applyFilters: applyFilters, groupByLeague: groupByLeague, mergeLive: mergeLive, sortEvents: sortEvents,
     createClient: createClient, createFetcher: createFetcher, hasFeeds: hasFeeds, PENALTY_MS: PENALTY_MS };
-  if (typeof module === 'object' && module.exports) module.exports = api; else root.Matchora = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else /** @type {{ Matchora?: typeof api }} */ (root).Matchora = api;
 })(typeof window !== 'undefined' ? window : this);

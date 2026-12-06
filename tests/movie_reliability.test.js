@@ -68,6 +68,48 @@ test('the verified episode ID is unchanged across embed routes', async t => {
   assert.ok(result.embeds.every(c => !c.url.includes('watchit.com')));
 });
 
+test('the Egyptian embed is preferred only for the exact verified episode in Auto', async t => {
+  t.mock.method(globalThis, 'fetch', async u => u.includes('strem.io') ? meta() : html());
+  const result = await sources(series);
+  assert.equal(result.embeds[0].key, 'akwam');
+  assert.equal(new URL(result.embeds[0].url).hostname, 'akwam.ss');
+  assert.equal(decodeURI(result.embeds[0].url), 'https://akwam.ss/watch/171750/93906/فخر-الدلتا/الحلقة-1');
+  assert.equal(result.embeds[0].clickToPlay, true);
+  for (const input of [{ ...series, e: 2 }, { ...series, s: 2 }, { ...series, id: 'tt3461252', type: 'movie' }, { ...series, s: '1other' }]) {
+    assert.ok(!(await sources(input)).embeds.some(e => e.key === 'akwam'));
+  }
+  const explicit = await sources({ ...series, via: 'videasy' });
+  assert.equal(explicit.embeds[0].key, 'videasy');
+  const film = await sources({ id: 'tt43641011' });
+  assert.equal(film.tmdb, 1582058);
+  assert.equal(decodeURI(film.embeds[0].url), 'https://akwam.ss/watch/184145/11634/خلي-بالك-من-نفسك');
+  assert.equal(film.embeds[0].clickToPlay, true);
+});
+
+test('a selected TMDB-driven player uses only a corroborated typed hint', async t => {
+  const before = globalThis.__ENV;
+  globalThis.__ENV = { TMDB_API_TOKEN: 'fixture-token' };
+  t.after(() => { if (before === undefined) delete globalThis.__ENV; else globalThis.__ENV = before; });
+  const id = 'tt39289917', tmdb = 299701;
+  t.mock.method(globalThis, 'fetch', async source => {
+    const url = new URL(source);
+    if (url.hostname.endsWith('.strem.io')) return Response.json({ meta: { id } });
+    if (url.hostname === 'api.themoviedb.org') {
+      assert.equal(url.pathname, '/3/find/' + id);
+      assert.equal(url.searchParams.get('external_source'), 'imdb_id');
+      return Response.json({ tv_results: [{ id: tmdb }], movie_results: [] });
+    }
+    return html();
+  });
+  const pref = { type: 'series', id, s: 1, e: 1, via: 'videasy' };
+  const good = await sources({ ...pref, tmdb });
+  assert.equal(good.embeds[0].url, 'https://player.videasy.to/tv/299701/1/1?color=ff3d7f');
+  await assert.rejects(sources({ ...pref, tmdb: 1 }), { status: 422 });
+  const auto = await sources({ ...pref, via: 'auto', tmdb: 1 });
+  assert.equal(auto.tmdb, null);
+  assert.ok(auto.embeds.some(e => e.key === 'vidfast'));
+});
+
 test('a hung manifest, best-ranked stream and subtitle fetch do not hold a readable fallback', async t => {
   const original = global.fetch, hanging = [];
   const hang = signal => new Promise(resolve => {
