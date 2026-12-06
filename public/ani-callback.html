@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>AniList · Popcorn</title></head>
+<body><p id="message">Open the link shown on your Popcorn TV to start linking AniList.</p>
+<script>
+(function () {
+  var fragment = location.hash;
+  if (!fragment) return;
+  var params = new URLSearchParams(fragment.slice(1)), pending;
+  history.replaceState(null, '', '/link.html');
+  try { pending = JSON.parse(sessionStorage.getItem('popcorn_ani_pending') || 'null'); } catch (e) { return; }
+  if (!pending || !/^\/s\/[0-9a-f]{24}$/.test(pending.path) || !pending.state || params.get('state') !== pending.state ||
+      !(Date.now() - pending.started >= 0 && Date.now() - pending.started < 10 * 60 * 1000) ||
+      !(params.get('access_token') || params.get('error'))) return;
+  document.getElementById('message').textContent = 'Returning to Popcorn…';
+  location.replace(pending.path + '/link.html' + fragment);
+})();
+</script></body></html>

@@ -43,19 +43,21 @@ test('Hosted servers: 2Embed, SuperEmbed, BingeAPI, VidSrc.mov, VidSrc.su ...: m
   } finally { global.fetch = real; }
 });
 
-test('hosted movie players are never sandboxed (they stop with a "sandbox not allowed" message); the old setting is gone', () => {
+test('hosted movie players have no popup or top-navigation permission', () => {
   const main = fs.readFileSync(path.join(__dirname, '../public/main.js'), 'utf8');
-  assert.ok(!/setAttribute\('sandbox'/.test(main), 'no player frame gets a sandbox attribute');
-  assert.match(main, /f\.removeAttribute\('sandbox'\);/, 'an old attribute is cleared before the address is set');
-  assert.ok(!/popBlockOn|NO_SANDBOX|var SANDBOX|'ea_popblock'/.test(main), 'no sandbox code or setting is left');
-  assert.ok(!/Block popups in hosted/.test(main));
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const frame = html.match(/<iframe id="embedFrame"[^>]*>/)[0];
+  assert.match(frame, /sandbox="allow-scripts allow-same-origin allow-presentation"/);
+  assert.match(frame, /referrerpolicy="no-referrer"/);
+  assert.doesNotMatch(main, /f\.removeAttribute\('sandbox'\)/);
+  assert.doesNotMatch(frame, /allow-top-navigation|allow-popups/);
 });
 
-test('Auto: a responsive hosted player that never starts advances after 40 seconds; a picked server is kept', () => {
+test('Auto: a responsive hosted player that never starts advances on a deadline; a picked server is kept', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8');
   assert.match(main, /state\.embedStall = setTimeout\(function \(\) \{/);
-  assert.match(main, /if \(state\.mvia && state\.mvia !== 'auto'\) return;/);
-  assert.match(main, /if \(state\.embedHeard\) hostedFailure\('the provider did not start playback'\);\s*\}, 40000\);/);
+  assert.match(main, /if \(state\.mvia && state\.mvia !== 'auto' && state\.mvia !== 'custom'\) return;/);
+  assert.match(main, /if \(state\.embedHeard\) hostedFailure\('the provider did not start playback'\);\s*\}, state\.embedKind === 'binge' \? 26000 : 18500\);/);
   assert.match(main, /clearTimeout\(state\.embedStall\); clearInterval\(state\.embedMoveIv\);/, 'stopped when the player closes');
 });
 

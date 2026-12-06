@@ -50,7 +50,7 @@ test('TV rejects a relayed ElfHosted notice and falls back without changing save
 
 test('a hosted playback failure advances once in Auto and keeps the current position', () => {
   const code = fs.readFileSync(require.resolve('../public/main.js'), 'utf8');
-  const source = code.slice(code.indexOf('  function hostedFailure('), code.indexOf('  // Hosted players run WITHOUT'));
+  const source = code.slice(code.indexOf('  function hostedFailure('), code.indexOf('  function startEmbed('));
   const calls = [];
   const state = { mvia: 'auto', embeds: [{ name: 'One' }, { name: 'Two', url: 'https://next.example' }],
     embedIdx: 0, cin: { t: 115 }, embedResume: 0 };

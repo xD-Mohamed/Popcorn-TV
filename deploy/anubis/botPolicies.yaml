@@ -5,7 +5,7 @@ bots:
     path_regex: ^/api(/|$)
     action: ALLOW
   - name: hosted-player-and-games
-    path_regex: ^/(player(\.html)?|omnirift/|classicube/|vastrelay\.html|adframe\.html)
+    path_regex: ^/(player(\.html)?|vastrelay\.html|adframe\.html)
     action: ALLOW
   - name: phone-pairing-pages
     path_regex: ^/(add|link)\.html$

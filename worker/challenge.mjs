@@ -1,7 +1,7 @@
 // Built-in browser check ("Cloudflare-style" challenge page with AniUltimatium's own look). Runs inside the Worker, no server needed, works on workers.dev.
 // Active only when the Worker has a secret named CHALLENGE_SECRET (npx wrangler secret put CHALLENGE_SECRET); otherwise nothing changes.
 // A browser gets a branded page that solves a small SHA-256 puzzle in plain ES5 JavaScript (so old TV browsers work), is given a signed cookie for 12 hours, and is sent on to the page.
-// Gated: the website's pages only (same list as guard.mjs). Open on purpose: /api, /player, games, pairing pages, scripts, styles, images (TV apps call these directly).
+// Gated: the website's pages only (same list as guard.mjs). Open on purpose: /api, /player, pairing pages, scripts, styles, images (TV apps call these directly).
 import { needsAnubis } from './guard.mjs';
 
 const COOKIE = 'au_pass', LIFE = 12 * 3600, TOKEN_LIFE = 300, VERIFY = '/__aniu/verify';

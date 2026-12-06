@@ -10,13 +10,13 @@ const syncRow = main.match(/  function subtitleSyncRow\(\) \{[\s\S]*?\r?\n  \}/)
 const ar = 'أنا هنا الآن. هل أنت بخير؟ لماذا لم تخبرني بهذا الأمر؟';
 const fa = 'من اين كار را در خانه انجام دادم. شما بايد از من كمك بخواهيد.';
 const subtitles = text => 'WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n' + text + '\n';
-const res = body => ({ ok: true, text: async () => body, json: async () => body });
+const res = body => new Response(typeof body === 'string' ? body : JSON.stringify(body));
 
 function player(fetch, preferences = {}) {
   const saved = Object.assign({}, preferences), box = { textContent: '' };
   const scope = {
     state: { view: 'player', token: 1, ep: 1, anime: { id: 'tt0133093', kind: 'movie' } },
-    ED_LITE: false, document: { querySelectorAll: () => [] }, window: { AbortController }, AbortController,
+    ED_LITE: false, document: { querySelectorAll: () => [] }, window: { AbortController }, AbortController, TextDecoder,
     store: { get: (k, d) => saved[k] ?? d, set: (k, v) => { saved[k] = v; } },
     fetch, clearTimeout, setTimeout, toast() {}, renderMenu() {}, isVid: a => a.kind === 'tv' || a.kind === 'movie',
     isTv: a => a.kind === 'tv', tvS: n => Math.floor(n / 1000), tvE: n => n % 1000,
@@ -36,6 +36,14 @@ function dialogueTimings(seed, count) {
     return { s: start, e: start + .5, text: ar };
   });
 }
+
+test('caption download stops and cancels a body that exceeds the TV memory budget', async () => {
+  const chunk = Buffer.from(' '.repeat(256 * 1024));
+  let cancelled = false, left = 12;
+  const p = player(async () => new Response(new ReadableStream({ pull(c) { if (left-- > 0) c.enqueue(chunk); else c.close(); }, cancel() { cancelled = true; } })));
+  await assert.rejects(p.subtitleRequest('oversize', false), /too large/);
+  assert.equal(cancelled, true);
+});
 
 test('subtitle sync recognizes early, late and frame-rate converted editions across the episode', () => {
   const p = player();

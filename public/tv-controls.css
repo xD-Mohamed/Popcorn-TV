@@ -9,6 +9,12 @@
 #player[data-embed] #phud:not(.fade) .pbottom { pointer-events: auto; }
 #player[data-embed] #embedFrame { pointer-events: none; }
 #player[data-provider-focus] #embedFrame { pointer-events: auto; }
+#player[data-provider-focus] #phud { visibility: hidden; }
+/* Cover the provider's duplicate bottom bar only while Popcorn owns the transport. */
+#player[data-embed][data-host-controls="1"]:not([data-provider-focus]) #phud:not(.fade)::before {
+  content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0;
+  height: 5.75rem; background: #0b0b0b; pointer-events: none;
+}
 #player[data-host-controls="0"] #phud .pbottom { visibility: hidden; }
 .cinema-tv #player[data-embed][data-host-controls="1"]:not([data-provider-focus]) #skipBtn.show { display: inline-flex; }
 .cinema-tv #player #phud {

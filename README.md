@@ -20,4 +20,8 @@ Use the arrows to move, **OK** to select, and **Back** to return. **Episodes** o
 
 From the repository root, run `node --test tests/*.test.js`, `python -X utf8 tools/check_compat.py`, then `python tools/build_wgt.py`. The unsigned output is `Popcorn.wgt`.
 
+## Hosting
+
+See [Cloudflare hosting](docs/HOSTING.md) for the private Worker deployment, provider setup, and building a widget preconfigured for your own server. The public widget does not include a private server address: enter your backend under **Settings → Stream server**.
+
 Based on [AniUltimatium](https://github.com/AdvaithAvinash/AniUltimatium). [MIT licence](LICENSE) · [Third-party credits](NOTICE.md)

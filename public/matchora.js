@@ -220,10 +220,20 @@
     return out;
   }
   function effectiveLeague(saved, leagues) { if (!saved || saved === 'all') return 'all'; for (var i = 0; i < leagues.length; i++) if (leagues[i].name === saved) return saved; return 'all'; }
+  function regionalFootball(e) {
+    var name = String(e.league || ''), parts = name.split(' · '), country = parts.length > 1 ? parts[parts.length - 1].replace(/[-_]+/g, ' ').trim() : '';
+    var arabCountries = /^(egypt|saudi arabia|united arab emirates|uae|qatar|kuwait|bahrain|oman|jordan|iraq|lebanon|palestine|syria|yemen|morocco|algeria|tunisia|libya|sudan|mauritania|somalia|djibouti|comoros)$/i;
+    if (country && !/^(world|africa|asia)$/i.test(country)) return arabCountries.test(country);
+    if (/egyptian|saudi|uae pro|emirati|qatar stars|botola|moroccan|arab club champions|arab cup|الدوري المصري|كأس مصر|دوري روشن|دوري نجوم قطر|دوري أدنوك|البطولة المغربية/i.test(parts[0])) return true;
+    if (!/\bCAF\b|أفريقيا/i.test(parts[0])) return false;
+    var club = /^(al[ -]?ahly(?: cairo)?|zamalek(?: sc)?|pyramids(?: fc)?|al[ -]?masry(?: sc)?|الأهلي(?: المصري)?|الزمالك|بيراميدز|المصري البورسعيدي)$/i;
+    return club.test(e.home || '') || club.test(e.away || '');
+  }
   function applyFilters(events, f) {
     f = f || {}; var out = [];
     for (var i = 0; i < events.length; i++) {
       var e = events[i];
+      if (f.regional && !regionalFootball(e)) continue;
       if (f.sport && f.sport !== 'all' && e.sport !== f.sport) continue;
       if (f.league && f.league !== 'all' && (e.league || 'Other') !== f.league) continue;
       if (f.live && !e.live) continue;

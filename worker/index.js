@@ -2,8 +2,7 @@
 // /api handler that used to live on Vercel, via a small Node-style req/res shim.
 import avWorker from 'all-api/index.js';
 import handler from '../api/index.js';
-import { guard } from './guard.mjs';
-import { challenge } from './challenge.mjs';
+import { privateFetch, publicAniCallback } from './access.mjs';
 export { PairBox } from './pairbox.mjs';                    // Durable Object class used as storage (see wrangler.jsonc)
 
 globalThis.__AV_WORKER = avWorker;                      // Anivexa aggregator (fetch handler) bundled in-process
@@ -26,7 +25,7 @@ globalThis.fetch = function (input, init) {
 function syncEnv(env) {
   globalThis.__ENV = env;
   try {                                                  // make string vars / secrets visible as process.env.X
-    if (typeof process !== 'undefined' && process.env) for (const k of Object.keys(env)) if (typeof env[k] === 'string') process.env[k] = env[k];
+    for (const k of Object.keys(env)) if (k !== 'POPCORN_STAGE_KEY' && typeof env[k] === 'string') process.env[k] = env[k];
   } catch (e) { /* ignore */ }
 }
 
@@ -54,15 +53,14 @@ function makeRes() {
   return res;
 }
 
-async function runApi(request) {
+async function runApi(request, publicBase) {
   const url = new URL(request.url);
   const headers = {};
   request.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-  headers['x-forwarded-proto'] = 'https';
   let body;
   if (request.method === 'POST') { try { body = await request.json(); } catch (e) { body = {}; } }
   if (url.searchParams.get('am')) { try { const m = JSON.parse(url.searchParams.get('am')); if (m && m.id) AL_MEDIA[m.id] = m; } catch (e) { /* ignore */ } }
-  const req = { method: request.method, url: url.pathname + url.search, query: Object.fromEntries(url.searchParams), headers, body, signal: request.signal };
+  const req = { method: request.method, url: url.pathname + url.search, query: Object.fromEntries(url.searchParams), headers, body, signal: request.signal, publicBase };
   const res = makeRes();
   try { await handler(req, res); } catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
   await res.whenDone;
@@ -70,14 +68,14 @@ async function runApi(request) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
-    syncEnv(env);
-    const url = new URL(request.url);
-    if (url.pathname === '/api' || url.pathname === '/api/') return runApi(request);
-    const blocked = guard(request, env);                    // optional Anubis guard: only active when the secret ANUBIS_SECRET is set (docs/ANUBIS.md)
-    if (blocked) return blocked;
-    const checked = await challenge(request, env);          // optional branded browser check: only active when the secret CHALLENGE_SECRET is set (docs/ANUBIS.md)
-    if (checked) return checked;
-    return env.ASSETS.fetch(request);                    // everything else: the static app in ./public
+  async fetch(request, env) {
+    return (await publicAniCallback(request, env)) || privateFetch(request, env, (scoped, publicBase) => {
+      syncEnv(env);
+      const url = new URL(scoped.url);
+      if (url.pathname === '/api' || url.pathname === '/api/') return runApi(scoped, publicBase);
+      if (!url.pathname.endsWith('/')) return env.ASSETS.fetch(scoped);
+      url.pathname += 'index.html';
+      return env.ASSETS.fetch(new Request(url, scoped));
+    });
   },
 };

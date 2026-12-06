@@ -23,6 +23,10 @@ from playwright.sync_api import sync_playwright
 
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
+PROVIDER = "https://tv-player.test"
+PROVIDER_HTML = """<!doctype html><p>Fixture</p><button style="position:fixed;bottom:0" id="unmute" onclick="this.textContent='On'">Unmute</button><script>
+parent.postMessage({type:'PLAYER_EVENT',data:{event:'playerstatus',currentTime:20,duration:100,paused:true}},'*');
+</script>"""
 
 
 class Catalog(SimpleHTTPRequestHandler):
@@ -31,16 +35,7 @@ class Catalog(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path == "/fixture-provider":
-            body = b"""<!doctype html><p>Fixture</p><script>
-            parent.postMessage({type:'PLAYER_EVENT',data:{event:'playerstatus',currentTime:20,duration:100,paused:true}},'*');
-            </script>"""
-            self.send_response(200)
-            self.send_header("Content-Type","text/html")
-            self.send_header("Content-Length",str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
+
         if url.path == "/fixture-media.wav":
             media = self.server.media
             request_range = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
@@ -87,9 +82,9 @@ class Catalog(SimpleHTTPRequestHandler):
                                 for i in (1, 2)]}
         elif action == "movie_sources" and params.get("id") == "tt0009125":
             data = {"mode":"embed", "embeds":[{"key":"vidcore","name":"VidCore",
-                    "url":f"http://127.0.0.1:{self.server.server_port}/fixture-provider"}],"skip":{"ed":{"start":85,"end":97}}}
+                    "url":PROVIDER + "/fixture-provider"}],"skip":{"ed":{"start":85,"end":97}}}
         elif action == "movie_sources" and params.get("id") == "tt0009126":
-            provider = f"http://127.0.0.1:{self.server.server_port}/fixture-provider"
+            provider = PROVIDER + "/fixture-provider"
             data = {"mode": "direct", "url": "https://elfhosted.com/assets/public-rate-limit-exceeded.mp4",
                     "embeds": [{"url": provider + "?source=first", "name": "First", "key": "first"},
                                {"url": provider + "?source=second", "name": "Second", "key": "second"}]}
@@ -118,6 +113,7 @@ def open_app(page, server):
     """)
     page.route("**/*", lambda route: route.continue_() if urlsplit(route.request.url).hostname == "127.0.0.1"
                else route.abort())
+    page.route(PROVIDER + "/fixture-provider*", lambda route: route.fulfill(status=200, content_type="text/html", body=PROVIDER_HTML))
     page.goto("http://127.0.0.1:%d/index.html?nointro=1" % server.server_port, wait_until="domcontentloaded")
     page.wait_for_function("window.EA && EA.state.focusEl")
 
@@ -488,10 +484,25 @@ def check_provider_fallback(page):
         }""")
         page.wait_for_function("""EA.state.embed && EA.state.cin.live &&
             document.getElementById('embedFrame').src.endsWith('source=first')""")
-        page.evaluate("""window.dispatchEvent(new MessageEvent('message',{
-            source:document.getElementById('embedFrame').contentWindow, origin:location.origin,
-            data:{type:'PLAYER_EVENT',data:{event:'error'}}
-        }))""")
+        frame = page.locator("#embedFrame")
+        assert frame.get_attribute("sandbox") == "allow-scripts allow-same-origin allow-presentation"
+        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == '\"\"'
+        page.locator('#phud [data-act="menu"]').click()
+        page.locator('#mrows .mrow').filter(has_text="Advanced").click()
+        page.locator('#mrows .mrow').filter(has_text="Provider controls").filter(has_text="Open").click()
+        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == 'none'
+        unmute = page.frame_locator('#embedFrame').locator('#unmute')
+        unmute.click(); assert unmute.inner_text() == 'On'
+        page.evaluate("EA_key(10009)")
+        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == '\"\"'
+        def failure(origin):
+            page.evaluate("""origin => window.dispatchEvent(new MessageEvent('message',{
+                source:document.getElementById('embedFrame').contentWindow, origin,
+                data:{type:'PLAYER_EVENT',data:{event:'error'}}
+            }))""", origin)
+        failure("https://unregistered.test")
+        assert frame.get_attribute("src").endswith("source=first")
+        failure(PROVIDER)
         page.wait_for_function("""EA.state.embed && EA.state.cin.live &&
             document.getElementById('embedFrame').src.endsWith('source=second')""")
         assert not attempted
@@ -542,7 +553,7 @@ def check_credits(page):
         page.evaluate("""([kind,old]) => {
           const source=old?window._previousFixtureFrame:document.getElementById('embedFrame').contentWindow;
           const data=kind==='credits'?{type:'PLAYER_EVENT',data:{event:'playerstatus',currentTime:86,duration:100,paused:true}}:{type:'ended'};
-          window.dispatchEvent(new MessageEvent('message',{source,data,origin:location.origin}));
+          window.dispatchEvent(new MessageEvent('message',{source,data,origin:new URL(document.getElementById('embedFrame').src).origin}));
         }""", [kind,old])
     page.evaluate("window._previousFixtureFrame=document.getElementById('embedFrame').contentWindow")
     provider_event("credits"); page.wait_for_selector("#skipBtn.hf")

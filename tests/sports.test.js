@@ -78,12 +78,10 @@ test('wiring: tab, view, sheet and player exist; scripts load after main.js; Bac
   assert.match(read('tools/check_compat.py'), /'matchora\.js', 'providers\.js', 'sports\.js', 'dream\.js'/);
 });
 
-test('player safety in the module: the embed address is validated again before use; frames get permissions only for it; no sandbox is claimed', () => {
+test('the embed address is revalidated before use and slow-channel penalties stay in memory', () => {
   const s = read('public/sports.js');
   assert.match(s, /embedFor\(ev, f\.embed\)/); assert.match(s, /not on a trusted Matchora host/);
-  assert.match(s, /fr\.removeAttribute\('sandbox'\)/); assert.ok(!/setAttribute\('sandbox'/.test(s)); assert.match(s, /autoplay; fullscreen; encrypted-media; picture-in-picture/);
-  assert.ok(!/\.src = [^;]*(http|\+)/.test(s.replace(/fr\.src = url;/, '').replace(/'about:blank'/g, '')), 'the frame only ever gets the validated address or about:blank');
-  assert.match(s, /exitPlayer[\s\S]*fr\.src = 'about:blank'/, 'leaving stops the stream');
+  assert.ok(!/\.src = [^;]*(http|\+)/.test(s.replace(/fr\.src = url;/, '')), 'the frame only ever gets the validated address');
   assert.match(s, /PEN\[f\.id\] = Date\.now\(\) \+ M\.PENALTY_MS/); assert.ok(!/localStorage|store\.set\([^)]*penal|ea_sp_dead/i.test(s), 'a failed channel is never stored as dead');
   assert.ok(!/matchora\.to/.test(s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
   assert.ok(!/=>|`|\blet |\bconst |AbortController/.test(s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/'(?:\\.|[^'\\\n])*'/g, "''")), 'ES5 only');

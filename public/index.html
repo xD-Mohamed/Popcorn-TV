@@ -73,7 +73,8 @@
       <div id="heroBody">
         <div id="heroTags"></div>
         <img id="heroLogo" class="hidden" alt="">
-      <h1 id="heroTitle"></h1>
+      <h1 id="heroTitle" dir="auto"></h1>
+      <div id="heroTitleEn" dir="auto" class="hidden"></div>
         <div id="heroMeta"></div>
         <p id="heroDesc"></p>
         <div id="heroBtns">
@@ -157,12 +158,6 @@
       <h3 style="margin-top:1.4rem">Saved streams</h3>
       <div id="dirList" class="msets"></div>
     </div>
-  </main>
-
-  <main id="viewGames" class="view hidden">
-    <div class="pagehead"><h2>Gamehub</h2></div>
-    <p class="hint gh-lead">Games you can play right here. They load from the internet; a game pad works too.</p>
-    <div id="gamesGrid" class="gh-grid"></div>
   </main>
 
   <main id="viewHistory" class="view hidden">
@@ -262,6 +257,8 @@
       <div class="setrow"><button id="setLite" class="btn focusable"></button></div>
       <h3 style="margin-top:1.6rem">Tips</h3>
       <div class="setrow"><button id="setTips" class="btn focusable"></button><button id="setTour" class="btn focusable">Navigation tutorial</button><button id="setResetAll" class="btn focusable">Reset all settings</button></div>
+      <h3>Credits</h3>
+      <p class="hint"><img src="tmdb-credit.svg" alt="TMDB" width="70" style="vertical-align:middle;margin-right:8px">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <pre id="setOut"></pre>
       </div>
     </div>
@@ -285,7 +282,8 @@
       <div id="dTop">
         <div id="dInfo">
           <img id="dLogo" class="hidden" alt="">
-          <h2 id="dTitle"></h2>
+          <h2 id="dTitle" dir="auto"></h2>
+          <div id="dTitleEn" dir="auto" class="hidden"></div>
           <div id="dMeta"></div>
           <div id="dGenres"></div>
           <p id="dDesc"></p>
@@ -337,15 +335,10 @@
     </div>
   </section>
 
-  <section id="gameView" class="hidden">
-    <iframe id="gameFrame" title="Game" allow="gamepad; autoplay; fullscreen" allowfullscreen></iframe>
-    <div id="gameBar"><button id="gameExit" class="focusable"><span data-tv-icon="back"></span> Leave game</button><span id="gameCredit"></span></div>
-  </section>
-
   <section id="spSheet" class="hidden"><div id="spSheetBox"></div></section>
 
   <section id="spPlayer" class="hidden">
-    <iframe id="spFrame" title="Live sports player" referrerpolicy="origin" allowfullscreen></iframe>
+    <iframe id="spFrame" title="Live sports player" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" referrerpolicy="origin" allowfullscreen></iframe>
     <div id="spLoad" class="sp-load hidden"><div class="sp-spin"></div><div id="spLoadTxt"></div></div>
     <div id="spBar">
       <button id="spBack" class="focusable btn sm" title="Back"><span data-tv-icon="back"></span> Back</button>
@@ -356,7 +349,7 @@
 
   <section id="player" class="hidden" tabindex="-1" aria-label="Video player">
     <video id="video" playsinline></video>
-    <iframe id="embedFrame" title="Provider player" tabindex="-1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="origin" allowfullscreen></iframe>
+    <iframe id="embedFrame" title="Provider player" tabindex="-1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer" allowfullscreen></iframe>
     <div id="liveHud" class="hidden">
       <div id="lhTop"><span id="lhClock"></span><span id="lhSleep"></span></div>
       <div id="lhStats" class="hidden"></div>

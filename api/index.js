@@ -28,6 +28,7 @@ const debrid = require('../lib/debrid');
 const kitsu = require('../lib/kitsu');
 const verify = require('../lib/verify');
 const subsLib = require('../lib/subs');
+const { followGet, cancelBody, boundedText } = require('../lib/http');
 const turbo = require('../lib/turbo');          // TurboScrape: cache + de-duplication + hedged source race + cancellation
 turbo.installFetch();
 
@@ -522,7 +523,8 @@ async function subsFor(q, origin) {
     id = `${mm.imdbId}:${mm.defaultTvdbSeason || 1}:${(parseInt(q.ep, 10) || 1) + (parseInt(mm.episodeOffset, 10) || 0)}`;
   } else if (id && q.season) id = `${id}:${q.season}:${q.episode || 1}`;
   if (!id) return [];
-  const list = await subsLib.list(id);
+  const list = await turbo.cached('subs:' + id, 15 * 60 * 1000,
+    () => subsLib.list(id, { wyzieKey: process.env.WYZIE_SUBS_KEY || '' }));
   return list.map(x => ({ ...x, url: `${origin}/api?action=proxy&fmt=vtt&url=${encodeURIComponent(x.url)}` }));
 }
 
@@ -646,19 +648,37 @@ function toVtt(text, url) {
 // ---------- Proxy ----------
 async function proxy(req, res, q, origin) {
   const target = q.url;
-  if (!/^https?:\/\//i.test(target || '')) return send(res, 400, { error: 'bad url' }, 'no-store');
-  const ref = q.ref || '';
+  // Local development can opt in to private IPTV addresses. Never set this on a hosted deployment.
+  const privateRelay = process.env.ALLOW_PRIVATE_RELAY === '1';
+  const allowUrl = u => verify.publicUrl(u, privateRelay);
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  if (typeof target !== 'string' || !allowUrl(target)) return send(res, 400, { error: 'bad url' }, 'no-store');
+  const ref = typeof q.ref === 'string' && q.ref.length <= 2048 && verify.publicUrl(q.ref, true) ? q.ref : '';
   const headers = { 'User-Agent': /^[\x20-\x7e]{3,120}$/.test(q.ua || '') ? q.ua : UA };       // IPTV providers often only answer a player-like User-Agent (ua=...)
   if (ref) { headers.Referer = ref; try { headers.Origin = new URL(ref).origin; } catch (e) { /* ignore */ } }
   if (req.headers.range) headers.Range = req.headers.range;
-  const r = await fetch(target, { headers });
+  const failure = (code = 502) => send(res, code, { error: 'upstream media unavailable' }, 'no-store');
+  let r, finalUrl;
+  // The Worker has public Internet egress and no private VPC bindings. For Node,
+  // validate the actual address selected by the socket lookup on every hop.
+  const get = req.relayFetch || (globalThis.__ENV || privateRelay ? globalThis.fetch : require('../lib/relay-egress').pinnedFetch);
+  try { ({ response: r, url: finalUrl } = await followGet(target, { fetch: get, headers, allowUrl, signal: req.signal })); }
+  catch (e) { return failure(); }
   cors(res);
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|(?:text|application)\/(?:java|ecma)script)(?:\s*;|$)/i.test(type.trim())) {
+    cancelBody(r); return failure(r.status >= 400 ? r.status : 502);
+  }
   if (q.fmt === 'vtt') {
+    let text;
+    try { text = await boundedText(r, 2 * 1024 * 1024); } catch (e) { return failure(); }
+    if (!/^(?:\uFEFF?WEBVTT|\s*\[Script Info\])|\d{1,2}:\d{2}:\d{2}[,.]\d+\s*-->/m.test(text)) return failure();
     res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.status(200).send(toVtt(await r.text(), target));
+    return res.status(200).send(toVtt(text, finalUrl));
   }
-  const type = r.headers.get('content-type') || '';
   if (q.gunzip === '1') {                                              // .xml.gz guides: unpacked here because a TV browser cannot (Workers: native DecompressionStream, Node: zlib)
     if (!r.ok || !r.body) return send(res, r.ok ? 502 : r.status, { error: 'upstream unavailable (' + r.status + ')' }, 'no-store');
     res.setHeader('Content-Type', 'text/xml; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
@@ -668,10 +688,12 @@ async function proxy(req, res, q, origin) {
     src.on('error', () => res.end()); gz.on('error', () => res.end());
     return src.pipe(gz).pipe(res);
   }
-  if (q.raw !== '1' && (q.hls === '1' || /mpegurl/i.test(type) || /\.m3u8(\?|$)/i.test(target))) {
-    const text = await r.text();
-    if (!r.ok || text.indexOf('#EXTM3U') < 0) return send(res, r.ok ? 502 : r.status, { error: 'upstream playlist unavailable (' + r.status + ')' }, 'no-store');
-    const abs = u => new URL(u, target).href;
+  const namesHls = u => /\.m3u8(?:[?#]|$)/i.test(u);
+  if (q.raw !== '1' && (q.hls === '1' || /mpegurl/i.test(type) || namesHls(target) || namesHls(finalUrl))) {
+    let text;
+    try { text = await boundedText(r, 1024 * 1024); } catch (e) { return failure(); }
+    if (!/^\uFEFF?#EXTM3U\b/.test(text)) return failure();
+    const abs = u => new URL(u, finalUrl).href;
     const wrap = u => `${origin}/api?action=proxy&ref=${encodeURIComponent(ref)}${q.ua ? '&ua=' + encodeURIComponent(q.ua) : ''}&url=${encodeURIComponent(abs(u))}`;
     const out = text.split('\n').map(line => {
       const t = line.trim();
@@ -704,7 +726,7 @@ async function handle(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   const q = req.query || {};
   const proto = req.headers['x-forwarded-proto'] || 'http';
-  const origin = `${proto}://${req.headers.host}`;
+  const origin = req.publicBase || `${proto}://${req.headers.host}`;
   try {
     switch (q.action) {
       case 'search':
@@ -723,9 +745,13 @@ async function handle(req, res) {
       case 'title_extra':                                  // cast, trailers and fanart.tv artwork for one movie page (?id=tt..&type=movie|series)
         if (!/^tt\d{5,10}$/.test(q.id || '')) return send(res, 400, { error: 'id required' }, 'no-store');
         return send(res, 200, await turbo.cached('tx:' + q.id + (q.type || ''), 12 * 3600 * 1000, () => extras.titleExtra(q.id, q.type, process.env.FANART_KEY || '')), 's-maxage=43200');
-      case 'tv_meta':
-        if (!/^tt\d+$/.test(q.id || '')) return send(res, 400, { error: 'id required' }, 'no-store');
-        return send(res, 200, await turbo.cached('tvm:' + q.id, 6 * 3600 * 1000, () => cinemeta.seriesMeta(q.id)), 's-maxage=21600');
+      case 'tv_meta': {
+        const id = String(q.id || '');
+        if (!/^(tt\d{5,12}|tmdb:tv:[1-9]\d{0,9})$/.test(id)) return send(res, 400, { error: 'valid title id required' }, 'no-store');
+        const hint = /^[1-9]\d{0,9}$/.test(String(q.tmdb || '')) ? Number(q.tmdb) : null;
+        return send(res, 200, await turbo.cached('tvm:' + id + ':' + (hint || ''), 6 * 3600 * 1000,
+          () => cinemeta.seriesMeta(id, { tmdb: hint })), 's-maxage=21600');
+      }
       case 'lite_sources': {        // AniUltimatium Lite: the viewer's own add-ons only (lib/lite.js has no hosted players or scrapers)
         let r; try { r = await lite.sources(q, { debrid: debrid.parseAuth(req.headers['x-debrid']) }); }
         catch (e) { if (e.perAddon) e.data = { perAddon: e.perAddon }; throw e; }
@@ -733,7 +759,7 @@ async function handle(req, res) {
         return send(res, 200, { ...base, mode: r.direct ? 'direct' : 'p2p', unverified: r.unverified || undefined, list: r.list, chosen: r.chosen, perAddon: r.perAddon, torrents: r.torrents || undefined, ...(r.torrents ? { subtitles: r.subtitles || [] } : {}) }, 'no-store');
       }
       case 'movie_sources': {
-        const r = await movies.sources(q, { debrid: debrid.parseAuth(req.headers['x-debrid']) });   // the key is never stored or logged
+        const r = await movies.sources(q, { debrid: debrid.parseAuth(req.headers['x-debrid']), signal: req.signal });
         // direct = our own player (best); embeds = hosted iframe players (used when no direct file exists or the user picks it)
         const base = r.direct ? finish(r.direct, origin) : {};
         return send(res, 200, { ...base, mode: r.direct ? 'direct' : r.torrents ? 'p2p' : 'embed', embeds: r.embeds, torrents: r.torrents || undefined, ...(r.torrents ? { subtitles: r.subtitles || [] } : {}), tmdb: r.tmdb, addonError: r.addonError || undefined }, 'no-store');

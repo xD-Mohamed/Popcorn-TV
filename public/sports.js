@@ -51,22 +51,19 @@
       setWithChannels: function (b) { set('ea_sp_ch', !!b); },
       league: function () { var s = get('ea_sp_league', 'all'); return typeof s === 'string' && s.length < 90 ? s : 'all'; },
       setLeague: function (s) { set('ea_sp_league', s || 'all'); },
+      regional: function () { return get('ea_sp_regional', false) === true; },
+      setRegional: function (b) { set('ea_sp_regional', !!b); },
       src: function () { var d = SP.ORDER.indexOf(defSrc) >= 0 ? defSrc : 'sportsrc', v = get('ea_sp_src', d); return SP.ORDER.indexOf(v) >= 0 ? v : d; },
       setSrc: function (v) { if (SP.ORDER.indexOf(v) >= 0) set('ea_sp_src', v); }
     };
   }
-  // Frame rules. NO source's player runs inside a sandboxed frame (each one shows "sandbox not allowed" and stops, found on the TV apps), so no sandbox is ever set on the Sports frame.
-  // Safety comes from the address checks below (https only, a real host name, EmbedSportex only on its own domain, Matchora only on its own hosts), from `allow` being set for that address only,
-  // and from the Android app refusing pop-ups and top-level redirects (MainActivity); a browser's own pop-up blocker applies on the web.
-  var SANDBOX = '';
-  function frameRules(url) { return { sandbox: SANDBOX, referrer: 'origin' }; }                     // players need to see a referrer ("Missing referrer" otherwise)
-  // The TV apps (Samsung .wgt, Android .apk) run from a local file. Players that send "frame-ancestors *" refuse to load under a file:// page and several need a referrer, so on a TV the
-  // feeds are played on the website's own player page (https): the app navigates there and Back returns. On the web (https) the frame is used directly.
+  // Both the TV package and hosted app keep top-level navigation and pop-ups disabled.
+  var PLAYER_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-presentation';
+  function frameRules() { return { sandbox: PLAYER_SANDBOX, referrer: 'origin' }; }
   function onFile(protocol) { return !/^https?:$/.test(protocol); }
-  function playerPage(base, feeds, index, title) { return String(base || '').replace(/\/+$/, '') + '/player.html?f=' + encodeURIComponent(JSON.stringify(feeds)) + '&i=' + index + '&t=' + encodeURIComponent(title || ''); }
   // The address a feed may be opened with, or null: Matchora feeds on Matchora hosts, other sources' feeds as https on a real host (EmbedSportex only on its own domain).
   function embedFor(ev, url) { return ev && ev.src ? SP.safeHttps(url, ev.src === 'ex' ? SP.ES_HOST : null) : M.safeEmbed(url); }
-  var pure = { onFile: onFile, playerPage: playerPage, frameRules: frameRules, embedFor: embedFor, SANDBOX: SANDBOX, initials: initials, hueOf: hueOf, badgeHtml: badgeHtml, cardHtml: cardHtml, createPrefs: createPrefs, esc: esc };
+  var pure = { onFile: onFile, frameRules: frameRules, embedFor: embedFor, initials: initials, hueOf: hueOf, badgeHtml: badgeHtml, cardHtml: cardHtml, createPrefs: createPrefs, esc: esc };
   if (typeof module === 'object' && module.exports) module.exports = pure;
   var EA = root.EA;
   if (!EA || !root.document || !M) return;
@@ -75,7 +72,7 @@
   var $ = EA.$, el = EA.el, KEY = EA.KEY, state = EA.state, store = EA.store, toast = EA.toast, setFocus = EA.setFocus;
   var prefs = createPrefs(store, onFile(root.location.protocol) ? 'streamcenter' : 'sportsrc'), client = M.createClient(), prov = SP.create({ apiBase: EA.apiBase, matchora: client }), badges = SP.createBadges({ store: store }), PAGE = 48, PEN = {};
   var S = { liveList: [], list: [], days: [], dayIdx: 0, seq: 0, at: 0, error: null, loading: false, shown: PAGE, built: false, ev: null, feeds: [], fi: 0, cands: null, busy: false, retFocus: null, lastRefresh: 0 };
-  var barTimer = null, loadTimer = null, tick = null, repaintT = null, navToken = 0;
+  var barTimer = null, loadTimer = null, focusTimer = null, tick = null, repaintT = null, feedFocus = '';
   function P() { return prov[prefs.src()]; }
   function provOf(ev) { return ev.src === 'ss' ? prov.sportsrc : ev.src === 'sc' ? prov.streamcenter : ev.src === 'ex' ? prov.embedsportex : prov.matchora; }
   function repaintSoon() { clearTimeout(repaintT); repaintT = setTimeout(function () { if (active()) paint(); }, 500); }
@@ -99,7 +96,6 @@
       S.list = liveOnly ? main.data.events : M.mergeLive(main.data.events, live ? live.data.events.filter(function (e) { return M.inDay(e, day); }) : []);
       S.at = main.at; S.error = main.error || null; S.loading = false; S.first = false;
       paint(); badges.fill(visible().slice(0, 24), repaintSoon);
-      if (S.reopen) { var want = S.reopen, hit = null, k; S.reopen = ''; for (k = 0; k < S.list.length; k++) if (S.list[k].id === want) hit = S.list[k]; if (hit && state.view === 'sports') openSheet(hit); }   // back from the TV player page: the match sheet again
     }, function (e) {
       if (seq !== S.seq) return;
       S.loading = false; S.error = e; S.first = false; if (!S.list.length) S.list = []; paint();
@@ -108,8 +104,8 @@
   function onTick() { if (active()) { refresh(false); } else if (state.tab === 'sports' && (state.view === 'sportssheet') && S.list.length) { /* sheet open: keep the list as it is */ } }
 
   // ---------------------------------------------------------------- list
-  function sportFiltered() { return M.applyFilters(S.list, { sport: M.effectiveSport(prefs.sport(), M.sportsOf(S.list)) }); }
-  function visible() { var f = { sport: M.effectiveSport(prefs.sport(), M.sportsOf(S.list)), league: M.effectiveLeague(prefs.league(), M.leaguesOf(sportFiltered())), withChannels: prefs.withChannels() }; return M.applyFilters(S.list, f); }
+  function sportFiltered() { return M.applyFilters(S.list, { sport: M.effectiveSport(prefs.sport(), M.sportsOf(S.list)), regional: prefs.regional() }); }
+  function visible() { var list = sportFiltered(); return M.applyFilters(list, { league: M.effectiveLeague(prefs.league(), M.leaguesOf(list)), withChannels: prefs.withChannels() && !prefs.regional() }); }
   function chip(label, d, on, extra) { var b = mk('button', 'sp-chip focusable' + (on ? ' on' : '') + (extra ? ' ' + extra : ''), label, d); return b; }
   function paintStatus() {
     var s = $('spStatus'); if (!s) return;
@@ -135,7 +131,8 @@
     var saved = prefs.sport(); if (saved !== 'all' && cur === 'all') bar.appendChild(mk('span', 'sp-note', 'Saved filter “' + esc(saved) + '” has no matches in this list', null));
     var lb = $('spLeagues'); lb.innerHTML = '<span class="sp-srclabel">League</span>';
     var lgs = M.leaguesOf(sportFiltered()), lcur = M.effectiveLeague(prefs.league(), lgs), shown = 0, lmore = false;
-    lb.appendChild(chip('All leagues', { a: 'lg', v: 'all' }, lcur === 'all'));
+    lb.appendChild(chip('Egypt &amp; Arab leagues', { a: 'region' }, prefs.regional()));
+    lb.appendChild(chip('All leagues', { a: 'lg', v: 'all' }, lcur === 'all' && !prefs.regional()));
     lgs.forEach(function (l) { if (shown < 9 || l.name === lcur) { lb.appendChild(chip(esc(l.name) + ' <i>' + l.n + '</i>', { a: 'lg', v: l.name }, lcur === l.name)); shown++; } else lmore = true; });
     if (lmore) lb.appendChild(chip('More leagues ' + EA.ic('down'), { a: 'lgmore' }, false));
     var db = $('spDays'); db.innerHTML = '';
@@ -237,13 +234,12 @@
     sheetEl().className = ''; var f0 = box.querySelector('.focusable'); if (f0) setFocus(f0, true);
     var ua = String(root.navigator.userAgent), cm = /Chrom(?:e|ium)\/(\d+)/.exec(ua), nat = root.AniNative;
     line('d1', 'Device', (/Tizen/.test(ua) ? 'Samsung Tizen' : nat ? 'Android app' : 'browser') + ', engine Chrome ' + (cm ? cm[1] : '?') + ', page ' + root.location.protocol + ', screen ' + root.innerWidth + 'x' + root.innerHeight);
-    line('d2', 'Click inside players', nat && nat.tap ? 'yes (Android pointer tap)' : 'no (only a Magic Remote pointer can click inside a player)');
+    line('d2', 'Click inside players', 'Use a Magic Remote or mouse to click Play/Unmute; D-pad OK cannot click inside a player.');
     line('d3', 'Server', EA.apiBase());
     function test(id, label, fn) { line(id, label, 'checking…'); var t0 = Date.now(); fn().then(function (n) { line(id, label, 'OK' + (n != null ? ' (' + n + ')' : '') + ' ' + (Date.now() - t0) + ' ms'); }, function (e) { line(id, label, 'FAILED — ' + ((e && e.message) || e)); }); }
     var live = function (p) { return function () { return p.live({ force: true }).then(function (r) { return r.data.events.length + ' live'; }); }; };
     test('t1', 'Matchora list', live(prov.matchora)); test('t2', 'StreamCenter list', live(prov.streamcenter)); test('t3', 'EmbedSportex list', live(prov.embedsportex)); test('t4', 'SportSRC list (through the server)', live(prov.sportsrc));
-    test('t5', 'Hosted player page', function () { return root.fetch(EA.apiBase() + '/player.html', { mode: 'no-cors' }).then(function () { return null; }); });
-    test('t6', 'Matchora player host', function () { return root.fetch('https://matchora.pro/embed/channel/1', { mode: 'no-cors' }).then(function () { return null; }); });
+    test('t5', 'Matchora player host', function () { return root.fetch('https://matchora.pro/embed/channel/1', { mode: 'no-cors' }).then(function () { return null; }); });
   }
   function loadStreams(ev, force) {                                                                  // fresh channels (and dead flags) for this one match; lazy sources only list streams now
     if (ev.src === 'ex') return;
@@ -269,7 +265,7 @@
       + (ev.away ? '<div class="sp-sh-r"><b>' + esc(ev.away) + '</b>' + badgeHtml(ev.badges.away, ev.away, 'big') + '</div>' : '')));
     if (notice) box.appendChild(mk('p', 'sp-sh-note', esc(notice)));
     box.appendChild(mk('h4', '', ev.src ? 'Watch · ' + esc(provOf(ev).name) : 'Watch in the Matchora player'));
-    if (ev.src === 'ss' && onFile(root.location.protocol)) box.appendChild(mk('p', 'sp-sh-note', 'This player starts only after a click on its play button: with the Android app use the pointer (OK); with a normal Samsung remote use another source (StreamCenter or EmbedSportex).'));
+    if (ev.src === 'ss' && onFile(root.location.protocol)) box.appendChild(mk('p', 'sp-sh-note', 'This player starts only after a click on its play button. Point and click with a Magic Remote, or try another source if your remote has no pointer.'));
     if (S.feeds.length) {
       if (ev.embed) box.appendChild(mk('button', 'sp-row focusable best', '<span class="sp-rn">Matchora player · all channels</span><span class="sp-rt">Pick the channel inside the player</span><span class="sp-rw">' + EA.ic('play') + ' Play</span>', { a: 'match' }));
       S.feeds.slice(0, 14).forEach(function (f, i) { box.appendChild(feedRow(f, i, ev)); });
@@ -326,62 +322,81 @@
     var f = sheetEl().querySelector('.focusable'); if (state.returnFocus && root.document.body.contains(state.returnFocus)) f = state.returnFocus; if (f) setFocus(f, true);
   }
 
-  // ---------------------------------------------------------------- Option B: the Matchora embed player
+  // ---------------------------------------------------------------- Option B: the provider embed player
   function embedFrame() { return $('spFrame'); }
-  function playFeed(i) {
-    var f = S.feeds[i], ev = S.ev; if (!f && i !== -1) return;
-    var url = i === -1 ? M.safeEmbed(ev.embed) : embedFor(ev, f.embed);                             // checked again right before it is used
-    if (!url) { toast('That player address was not accepted (' + (ev.src ? 'not a safe https address' : 'not on a trusted Matchora host') + '), so it was not opened'); return; }
-    S.fi = i;
-    if (onFile(root.location.protocol) && !S.noPage) { openPage(ev, i, url); return; }
+  function removeFrame() {
+    clearTimeout(loadTimer); loadTimer = null;
+    clearTimeout(focusTimer); focusTimer = null;
     var fr = embedFrame();
-    $('spPlayer').className = ''; state.view = 'sportsplay';
-    // No sandbox on any source's player (they refuse it, see frameRules); the attribute is removed before the address is set, in case an earlier player left one.
-    var rules = frameRules(url);
-    fr.removeAttribute('sandbox');
+    if (fr) { fr.onload = null; fr.parentNode.removeChild(fr); }
+  }
+  function reclaimFrameFocus() {
+    if (state.view !== 'sportsplay') return;
+    var fr = embedFrame();
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(function () {
+      focusTimer = null;
+      // A Magic Remote click still reaches the provider, but do not leave remote keys in its cross-origin document.
+      if (fr && fr === embedFrame() && state.view === 'sportsplay' && root.document.activeElement === fr) $('spBack').focus();
+    }, 0);
+  }
+  if (onFile(root.location.protocol)) root.addEventListener('blur', reclaimFrameFocus);
+  function playFeed(i) {
+    var f = S.feeds[i], ev = S.ev; if (!ev || (!f && i !== -1)) return;
+    var url = i === -1 ? M.safeEmbed(ev.embed) : embedFor(ev, f.embed);                             // checked again right before it is used
+    if (url) {
+      var dest = new URL(url).origin, self = root.location.origin;
+      try { if (dest === new URL(EA.apiBase()).origin) url = ''; } catch (e) {}
+      if (dest === self) url = '';
+    }
+    if (!url) { toast('That player address was not accepted (' + (ev.src ? 'not a safe https address' : 'not on a trusted Matchora host') + '), so it was not opened'); return; }
+    if (state.view !== 'sportsplay') feedFocus = i === -1 ? 'match:' : 'feed:' + i;
+    S.fi = i;
+    var player = $('spPlayer'), load = $('spLoad'), rules = frameRules();
+    removeFrame(); // A new browsing context also discards the old channel's in-frame history and media.
+    var fr = root.document.createElement('iframe');
+    fr.id = 'spFrame'; fr.title = 'Live sports player';
+    if (rules.sandbox) {
+      fr.setAttribute('sandbox', rules.sandbox); fr.tabIndex = -1;
+      $('spHintBar').textContent = '◄ ► Change channel · Magic Remote: click Play/Unmute · Back to match';
+    } else fr.setAttribute('allowfullscreen', '');
     fr.setAttribute('referrerpolicy', rules.referrer);
-    fr.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');                // permissions are granted to the validated address only
-    $('spLoad').className = 'sp-load'; $('spLoadTxt').textContent = 'Opening ' + (i === -1 ? 'the player' : f.name) + '…';
-    fr.onload = function () { clearTimeout(loadTimer); $('spLoad').className = 'sp-load hidden'; };
-    clearTimeout(loadTimer);
+    // Delegate audible autoplay where the browser permits it. The provider owns its mute and play controls.
+    fr.setAttribute('allow', rules.sandbox ? 'autoplay; encrypted-media' : 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+    player.className = ''; state.view = 'sportsplay';
+    load.className = 'sp-load'; $('spLoadTxt').textContent = 'Opening ' + (i === -1 ? 'the player' : f.name) + '…';
+    fr.onload = function () {
+      if (embedFrame() !== fr || state.view !== 'sportsplay') return;
+      clearTimeout(loadTimer); loadTimer = null; load.className = 'sp-load hidden';
+    };
     loadTimer = setTimeout(function () {
-      if (state.view !== 'sportsplay') return;
+      loadTimer = null;
+      if (embedFrame() !== fr || state.view !== 'sportsplay') return;
       if (i !== -1 && f) PEN[f.id] = Date.now() + M.PENALTY_MS;                                      // only moves it down this list for a few minutes
-      $('spLoadTxt').textContent = 'This channel is slow to open. Press ◄ ► for another channel.'; showBar();
+      $('spLoadTxt').textContent = 'This channel has not opened. Press ◄ ► to try another, or Back to return to the match.'; showBar();
     }, 25000);
     fr.src = url;
+    player.insertBefore(fr, load);
     paintBar(); showBar();
-  }
-  // TV apps: remember the match, then go to the hosted player page (all of this match's valid feeds, starting with the chosen one).
-  function openPage(ev, i, url) {
-    var list = [], start = 0;
-    if (i === -1) { list.push(['All channels', url]); }
-    else S.feeds.forEach(function (f, n) { var u = embedFor(ev, f.embed); if (u) { if (n === i) start = list.length; list.push([f.name, u]); } });
-    store.set('ea_sp_ret', { id: ev.id, src: prefs.src(), at: Date.now() });
-    toast('Opening the player…');
-    var token = ++navToken;
-    root.location.href = playerPage(EA.apiBase(), list.slice(0, 40), start, ev.away ? ev.home + ' v ' + ev.away : ev.home);
-    setTimeout(function () {                                                                         // still here: this TV refused to open the player page. Use the in-app frame instead.
-      if (token !== navToken || !root.document.body.contains($('spSheet'))) return;
-      store.set('ea_sp_ret', null); toast('The player page could not be opened here — playing inside the app');
-      S.noPage = true; playFeed(i);
-    }, 4000);
   }
   function paintBar() {
     var ev = S.ev, f = S.fi === -1 ? null : S.feeds[S.fi]; if (!ev) return;
     $('spTitle').textContent = (ev.away ? ev.home + ' v ' + ev.away : ev.home);
     $('spChan').textContent = S.fi === -1 ? 'All channels' : f ? f.name + (f.country ? ' ' + countryLabel(f.country) : '') + (f.quality ? ' · ' + f.quality : '') + '  (' + (S.fi + 1) + '/' + S.feeds.length + ')' : '';
   }
-  function showBar() { $('spBar').className = 'sp-bar-on'; clearTimeout(barTimer); barTimer = setTimeout(function () { $('spBar').className = ''; }, 7000); }
+  function showBar() { $('spBar').className = 'sp-bar-on'; clearTimeout(barTimer); barTimer = setTimeout(function () { barTimer = null; $('spBar').className = ''; }, 7000); }
   function step(d) {
     if (!S.feeds.length) return; var n = S.fi === -1 ? (d > 0 ? 0 : S.feeds.length - 1) : (S.fi + d + S.feeds.length) % S.feeds.length;
     playFeed(n);
   }
   function exitPlayer() {
-    clearTimeout(loadTimer); clearTimeout(barTimer);
-    var fr = embedFrame(); fr.onload = null; fr.src = 'about:blank'; $('spPlayer').className = 'hidden'; $('spBar').className = '';
-    try { root.document.activeElement && root.document.activeElement.blur(); } catch (e) { /* ignore */ }
-    state.view = 'sportssheet'; var f = sheetEl().querySelector('.focusable'); if (state.focusEl && sheetEl().contains(state.focusEl)) f = state.focusEl; if (f) setFocus(f, true);
+    if (state.view !== 'sportsplay') return;
+    state.view = 'sportssheet';
+    removeFrame(); clearTimeout(barTimer); barTimer = null;
+    $('spPlayer').className = 'hidden'; $('spBar').className = ''; $('spLoad').className = 'sp-load hidden';
+    var f = findIn(sheetEl(), feedFocus) || sheetEl().querySelector('.focusable');
+    feedFocus = '';
+    if (f) { setFocus(f, true); f.focus(); }
   }
 
   // ---------------------------------------------------------------- input
@@ -392,6 +407,11 @@
       case 'sport': prefs.setSport(d.v); S.shown = PAGE; paint(); break;
       case 'live': prefs.setLiveOnly(true); S.shown = PAGE; S.list = []; S.at = 0; S.loading = true; paint(); refresh(false); break;
       case 'day': prefs.setLiveOnly(false); S.dayIdx = d.v; S.shown = PAGE; S.list = []; S.at = 0; S.loading = true; paint(); refresh(false); break;
+      case 'region':
+        var regional = !prefs.regional();
+        prefs.setRegional(regional); prefs.setLeague('all'); prefs.setSport('all');
+        if (regional) { prefs.setSrc('sportsrc'); prefs.setLiveOnly(false); S.dayIdx = 0; }
+        S.list = []; S.liveList = []; S.at = 0; S.error = null; S.shown = PAGE; S.loading = true; paint(); refresh(false); break;
       case 'lg': prefs.setLeague(d.v); S.shown = PAGE; if (state.view === 'sportssheet') closeSheet(); paint(); break;
       case 'lgmore': openLeagues(); break;
       case 'diag': openDiag(); break;
@@ -402,7 +422,7 @@
       case 'match': playFeed(-1); break;
       case 'find': findInAddons(); break;
       case 'reload': S.streamError = ''; loadStreams(S.ev, true); break;
-      case 'src': if (prefs.src() === d.v) break; prefs.setSrc(d.v); S.list = []; S.liveList = []; S.at = 0; S.error = null; S.shown = PAGE; S.loading = true; paint(); refresh(false); break;
+      case 'src': if (prefs.src() === d.v) break; prefs.setRegional(false); prefs.setSrc(d.v); S.list = []; S.liveList = []; S.at = 0; S.error = null; S.shown = PAGE; S.loading = true; paint(); refresh(false); break;
       case 'cand': playCand(S.cands && S.cands.matches[d.v]); break;
       case 'close': closeSheet(); break;
       case 'barback': exitPlayer(); break;
@@ -428,7 +448,7 @@
       else if (k === KEY.LEFT || k === KEY.RW || k === 428) { step(-1); }                           // Left / rewind / channel down: previous channel
       else if (k === KEY.RIGHT || k === KEY.FF || k === 427) { step(1); }                           // Right / fast-forward / channel up: next channel
       else if (k === 403 || k === 457) { showBar(); }                                               // Red / Info: show the bar
-      else if (k === KEY.ENTER) { try { embedFrame().focus(); } catch (er) { /* ignore */ } toast('Player selected — press Back to leave'); showBar(); }
+      else if (k === KEY.ENTER && !onFile(root.location.protocol)) { try { embedFrame().focus(); } catch (er) { /* ignore */ } showBar(); }
       else showBar();
       return true;
     }
@@ -449,12 +469,7 @@
 
   EA.sports = { show: show, key: onKey, activate: activate, back: back, onFocus: onFocus, afterPlayer: afterPlayer, refresh: refresh,
     _debug: function () { return { S: S, client: client, prefs: prefs }; } };
-  function returned() {                                                                             // came back from the TV player page (a page of the website): open Sports on the same match
-    var ret = store.get('ea_sp_ret', null);
-    if (ret && typeof ret === 'object') { store.set('ea_sp_ret', null); if (ret.id && Date.now() - (ret.at || 0) < 30 * 60000) { S.reopen = String(ret.id); S.dayIdx = 0; EA.showTab('sports', false); if (S.list.length) refresh(false); } }
-  }
-  returned();
-  root.addEventListener('pageshow', function (e) { if (e.persisted) returned(); });                  // the engine kept the page when going back: no reload, same hand-over
+
   if (EA.paintTabs) EA.paintTabs();                                                                  // the tab exists now
   if (state.tab === 'sports') show(false);                                                          // "Start on: Sports"
 })(typeof window !== 'undefined' ? window : this);

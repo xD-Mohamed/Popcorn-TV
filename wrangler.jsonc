@@ -1,22 +1,19 @@
 {
-  // Cloudflare Workers deployment (replaces Vercel). Deploy with:  npm install && npx wrangler deploy
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "aniultimatium",
+  "name": "popcorn-tv",
   "main": "worker/index.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "limits": { "cpu_ms": 1000 },
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
-  // Node-only / native packages are swapped for a stub (they are optional fallbacks)
-  "alias": {
-    "wreq-js": "./worker/stub.js"
-  },
-  // Storage for accounts, sync, phone pairing and AniList linking: a Durable Object (free plan, 100k writes/day). Created by the migration below on deploy.
-  // KV (free plan: only 1,000 writes/day for the whole app) is no longer written to; it is only read once to carry old data over.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "alias": { "wreq-js": "./worker/stub.js" },
   "durable_objects": { "bindings": [{ "name": "PAIR", "class_name": "PairBox" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PairBox"] }],
-  "kv_namespaces": [{ "binding": "STORE" }],
-  // "VERCEL" only tells the bundled Anivexa API to skip its local-disk cache (Workers have no disk)
-  // ANILIST_CLIENT_ID: id of your AniList API client (https://anilist.co/settings/developer, redirect URL = <site>/link.html)
-  "vars": { "VERCEL": "1", "ANILIST_CLIENT_ID": "55560" },
-  "observability": { "enabled": true }
+  "ratelimits": [{ "name": "POPCORN_LIMIT", "namespace_id": "726156", "simple": { "limit": 300, "period": 60 } }],
+  // VERCEL disables the bundled provider's local-disk cache. Add your own ANILIST_CLIENT_ID only after registering a redirect.
+  "vars": { "VERCEL": "1", "ANILIST_CLIENT_ID": "59097" },
+  // Private invite paths and IPTV credentials must not end up in invocation logs.
+  "observability": { "enabled": false }
 }

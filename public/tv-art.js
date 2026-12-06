@@ -9,7 +9,7 @@
     var wantedYear = parseInt(title.year, 10), foundYear = parseInt(meta.releaseInfo || meta.year || meta.released, 10);
     if (!wantedYear || !foundYear || Math.abs(wantedYear - foundYear) <= 2) return true;
     function name(value) { return String(value || '').toLowerCase().replace(/[\s.,:!?'’–—-]+/g, ' ').trim(); }
-    var wanted = name(title.title), found = name(meta.name || meta.title);
+    var wanted = name(title.titleEn || title.title), found = name(meta.name || meta.title);
     return !!wanted && wanted === found;
   }
   function unique(urls) {

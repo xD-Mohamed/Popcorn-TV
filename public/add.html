@@ -113,7 +113,7 @@
       Array.prototype.forEach.call($('sList').querySelectorAll('input[data-pre]'), function (c) { body.pre[c.getAttribute('data-pre')] = c.checked; });
     }
     $('go').disabled = true; say('Sending…');
-    fetch('/api?action=pair_put', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    fetch('./api?action=pair_put', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); })
       .then(function () { say('Done! Your TV has it. You can close this page.', 'ok'); })
       .catch(function (e) { say(e.message, 'bad'); $('go').disabled = false; });

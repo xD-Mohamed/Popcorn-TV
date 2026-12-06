@@ -8,7 +8,7 @@ const movies = require('../lib/movies');
 const TS = Buffer.concat([Buffer.from([0x47, 0x40, 0x00, 0x10]), Buffer.alloc(184, 0xff)]);
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(40)]);
 function server(routes) {
-  return new Promise(res => { const hits = []; const s = http.createServer((req, rs) => { hits.push(req.method + ' ' + req.url + (req.headers.range ? ' ' + req.headers.range : '')); const r = routes[req.url.split('?')[0]]; if (!r) { rs.statusCode = 404; return rs.end('nope'); } rs.statusCode = r.status || 200; rs.setHeader('content-type', r.type || 'application/octet-stream'); rs.end(r.body); }); s.listen(0, '127.0.0.1', () => res({ s, hits, url: 'http://127.0.0.1:' + s.address().port })); });
+  return new Promise(res => { const hits = []; const s = http.createServer((req, rs) => { hits.push(req.method + ' ' + req.url + (req.headers.range ? ' ' + req.headers.range : '')); const r = routes[req.url.split('?')[0]]; if (!r) { rs.statusCode = 404; return rs.end('nope'); } rs.statusCode = r.status || 200; if (r.location) rs.setHeader('location', r.location); rs.setHeader('content-type', r.type || 'application/octet-stream'); rs.end(r.body); }); s.listen(0, '127.0.0.1', () => res({ s, hits, url: 'http://127.0.0.1:' + s.address().port })); });
 }
 process.env.ALLOW_PRIVATE_ADDONS = '1';
 
@@ -64,6 +64,50 @@ test('MP4: a ranged read must return video, not an error page', async () => {
     await assert.rejects(verifyStream({ url: url + '/json.mp4', mp4: true }, {}), /not video/);
     await assert.rejects(verifyStream({ url: url + '/missing.mp4', mp4: true }, {}), /HTTP 404/);
   } finally { s.close(); }
+});
+
+test('a server that ignores Range is verified from a bounded prefix without waiting for EOF', async () => {
+  let cancelled = false;
+  const chunk = new Uint8Array(4096);
+  chunk.set(MP4);
+  let eof;
+  const body = new ReadableStream({
+    start(c) { c.enqueue(chunk); eof = setTimeout(() => c.close(), 200); },
+    cancel() { clearTimeout(eof); cancelled = true; },
+  });
+  const result = await verifyStream({ url: 'https://cdn.example/range-ignored.mp4', mp4: true }, {
+    timeout: 70, fetch: async () => new Response(body, { headers: { 'content-type': 'video/mp4' } }),
+  });
+  assert.strictEqual(result.verified.kind, 'mp4');
+  assert.strictEqual(cancelled, true);
+});
+
+test('relative HLS resources resolve against the latest redirected playlist URL', async () => {
+  const { s, url } = await server({
+    '/master.m3u8': { status: 302, location: '/hls/master.m3u8' },
+    '/hls/master.m3u8': { body: '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500\nlow.m3u8\n' },
+    '/hls/low.m3u8': { status: 307, location: '/edge/low.m3u8' },
+    '/edge/low.m3u8': { body: '#EXTM3U\n#EXTINF:4,\nseg.ts\n' },
+    '/edge/seg.ts': { type: 'video/mp2t', body: TS },
+  });
+  try {
+    assert.strictEqual((await verifyStream({ url: url + '/master.m3u8' })).verified.level, 'segment');
+  } finally { s.close(); }
+});
+
+test('the verifier has one deadline for the whole HLS chain', async () => {
+  const seen = [];
+  await assert.rejects(verifyStream({ url: 'https://cdn.example/master.m3u8' }, {
+    timeout: 150,
+    fetch: async (u, { signal }) => {
+      seen.push(u);
+      const r = await new Promise(resolve => setTimeout(() => resolve(new Response(u.endsWith('master.m3u8')
+        ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500\nlow.m3u8\n' : '#EXTM3U\n#EXTINF:4,\nseg.ts\n')), 100));
+      if (signal.aborted) throw signal.reason;
+      return r;
+    },
+  }), /timed out/);
+  assert.ok(!seen.some(u => u.endsWith('seg.ts')), 'the segment was not started after the deadline');
 });
 
 test('add-on streams: an unreadable best stream is skipped and the next readable one is used', async () => {

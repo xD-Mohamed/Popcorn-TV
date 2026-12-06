@@ -51,7 +51,7 @@ test('VAST: picks a progressive https mp4 near 720p, never streaming or http; ma
   assert.strictEqual(S.fillMacros('https://t.example/e?code=[ERRORCODE]', 405), 'https://t.example/e?code=405');
   const sp = fs.readFileSync(path.join(root, 'public/sponsor.js'), 'utf8');
   assert.ok(!/ClickThrough|VideoClicks|JavaScriptResource/.test(sp.replace(/\/\/.*$/gm, '')), 'no click-through, no ad-verification scripts');
-  assert.ok(S.httpsUrl(JSON.parse(fs.readFileSync(path.join(root, 'sponsor.json'), 'utf8')).vast.url));
+  assert.equal(JSON.parse(read('public/sponsor.json')).enabled, false);
 });
 
 test('skip is allowed after 20 s by default, never later than the ad is long', () => {
@@ -90,7 +90,7 @@ test('ad page frame: never shares the app\'s origin', () => {
   assert.strictEqual(S.frameSandbox({ page: 'http://site.example/x' }, 'null'), null);
   assert.strictEqual(S.frameSandbox({}, 'null'), null);
   const page = fs.readFileSync(path.join(root, 'public/adframe.html'), 'utf8');
-  assert.ok(/nap5k\.com\/tag\.min\.js/.test(page) && /12072720/.test(page) && !/location\.search|location\.hash|document\.referrer/.test(page), 'fixed snippet, no parameters');
+  assert.doesNotMatch(page, /<script|https?:\/\//i, 'legacy ad frame is an inert page');
   const idx = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   assert.ok(!/n6wxm|nap5k|bauval|vignette/.test(idx) && !/n6wxm|nap5k|bauval|vignette/.test(fs.readFileSync(path.join(root, 'public/main.js'), 'utf8')), 'ad network tags never run inside the app page');
 });
@@ -101,8 +101,8 @@ test('TV settings have no sponsor actions; the standalone legacy QR uses an HTTP
   assert.doesNotMatch(main, /setSupportBtn|setAdChk/);
   assert.match(sp, /EA\.qr\(\$\('smQr'\), u\)/);
   assert.match(sp, /it is an ad/);
-  const cfg = JSON.parse(fs.readFileSync(path.join(root, 'sponsor.json'), 'utf8'));
-  assert.ok(S.httpsUrl(cfg.support.url));
+  const cfg = JSON.parse(read('public/sponsor.json'));
+  assert.equal(cfg.support, undefined, 'no inherited sponsor account');
 });
 
 test('VAST: one creative is used (short ones first), never a mix of two', () => {
@@ -120,8 +120,8 @@ test('video ad relay: web-only page that fetches only the tag from sponsor.json 
   assert.match(r, /credentials: 'omit'/, 'the ad server answers with "*", which browsers refuse together with cookies');
   assert.ok(!/=>|`|\blet |\bconst /.test(r), 'plain ES5 for Tizen 4');
   assert.match(fs.readFileSync(path.join(root, 'tools/build_wgt.py'), 'utf8'), /vastrelay\.html/, 'the Samsung package excludes the web relay');
-  const cfg = JSON.parse(fs.readFileSync(path.join(root, 'sponsor.json'), 'utf8'));
-  assert.ok(S.httpsUrl(cfg.vast.relay));
+  assert.doesNotMatch(r, /raw\.githubusercontent\.com/);
+  assert.equal(JSON.parse(read('public/sponsor.json')).vast, undefined);
   const sp = fs.readFileSync(path.join(root, 'public/sponsor.js'), 'utf8');
   assert.match(sp, /EA\.stopVideo\(\)/, 'the app player lets go of the TV decoder before the ad');
   assert.ok(!/EA\.lite && EA\.lite\(\)\) return/.test(sp), 'the pause banner is not switched off in Lite mode');

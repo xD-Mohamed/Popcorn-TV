@@ -40,7 +40,7 @@ test('Cinematic rows: "52m left" on Continue Watching, wide pictures (banner fir
   const card = require('node:vm').runInNewContext('(' + main.match(/function card\(a, extra\) \{[\s\S]*?\r?\n  \}/)[0] + ')', {
     window: art.window,
     el: () => ({ appendChild() {}, setAttribute() {} }),
-    titleImage: (_, title, candidates) => picked.push(Array.from(candidates)), tname: a => a.title,
+    titleImage: (_, title, candidates) => picked.push(Array.from(candidates)), tname: a => a.title, titleEnglish: () => '',
     UI_CINE: false, ED_LITE: false, ic: () => ''
   });
   const item = { title: 'Example', kind: 'movie', cover: 'poster', coverSm: 'thumbnail', banner: 'wide' };

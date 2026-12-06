@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SponsorSlot = api;
 })(this, function () {
   'use strict';
-  var CONFIG_URL = 'https://raw.githubusercontent.com/AdvaithAvinash/AniUltimatium/main/sponsor.json';
+  var CONFIG_URL = './sponsor.json';
   var TTL = 10 * 60 * 1000, PAUSE_MS = 15000;
 
   function httpsUrl(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u) && u.length < 1000; }

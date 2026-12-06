@@ -1,3 +1,23 @@
+/* A remote-first catalogue: strong collection cards, small shortcuts, optional filters. */
+.cinema-tv #viewBrowse #browseSections .browse-buttons .collection-arabic { background: #422416; border-color: rgba(255,130,46,.55); }
+.cinema-tv #viewBrowse #browseSections .collection-tile.focused { outline-color: #ff8b37; }
+.cinema-tv #browseSections .browse-tools { display: flex; flex-wrap: wrap; padding: .05rem 0 .9rem; border-bottom: 1px solid rgba(255,255,255,.11); margin-bottom: .95rem; }
+.cinema-tv #browseSections .browse-tools .browse-item { min-height: 2.4rem; }
+.cinema-tv #browseSections #browseMore .browse-item { display: inline-flex; align-items: center; }
+.cinema-tv #browseSections .browse-tools .focused { outline-color: #ff8b37; }
+.browse-arabic-shelves { padding: .7rem 0 1rem; }
+.browse-arabic-heading { margin: .7rem 0 .25rem; color: #ffad74; font-size: 1.35rem; }
+.cinema-tv #genrePanel .browse-arabic-row { padding-top: .45rem; padding-bottom: .8rem; }
+.title-secondary { color: #bdb8b2; font-size: .88em; font-weight: 500; line-height: 1.25; }
+.cinema-tv .card .ct.title-secondary { color: #aaa6a2; font-size: .77rem; margin-top: .15rem; }
+#heroTitleEn, #dTitleEn { margin: .25rem 0 .4rem; }
+@media (max-width: 800px) {
+  .cinema-tv #browseSections .browse-collections .browse-buttons { flex-wrap: wrap; }
+  .cinema-tv #browseSections .browse-buttons .collection-tile { flex: 1 0 42%; margin-bottom: .7rem; height: 10rem; }
+  .cinema-tv #browseSections .browse-buttons .collection-tile:nth-child(2n) { margin-right: 0; }
+  .cinema-tv .collection-label strong { font-size: 1.35rem; }
+}
+
 /* Browse and Settings share the full TV edition's pearl, coral and ink palette. */
 .cinema-tv .catalogue-more { display: block; margin: 1.2rem auto 2.2rem; }
 .cinema-tv .catalogue-slot { overflow-anchor: none; }
