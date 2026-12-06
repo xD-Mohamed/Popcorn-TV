@@ -508,10 +508,22 @@ def check_provider_fallback(page):
         page.wait_for_function("""EA.state.embed && EA.state.cin.live &&
             document.getElementById('embedFrame').src.endsWith('source=second')""")
         assert not attempted
+        def progress(t):
+            page.evaluate("""([origin, t]) => window.dispatchEvent(new MessageEvent('message',{
+                source:document.getElementById('embedFrame').contentWindow, origin,
+                data:{type:'timeupdate',data:{currentTime:t,duration:5400}}
+            }))""", [PROVIDER, t])
+        progress(3); page.wait_for_timeout(1200); progress(6); page.wait_for_timeout(1200); progress(9)
+        page.wait_for_function("(EA.store.get('ea_title_srv', {})['m:tt0009126'] || {}).k === 'second'")
+        page.evaluate("EA_key(413)")
+        page.wait_for_function("EA.state.view !== 'player'")
+        page.evaluate("""() => EA.play({id:'tt0009126',kind:'movie',title:'Provider fallback fixture'},1,0)""")
+        page.wait_for_function("""EA.state.embed && EA.state.embeds[0].key === 'second' && EA.state.embedIdx === 0 &&
+            document.getElementById('embedFrame').src.endsWith('source=second')""")
         page.evaluate("EA_key(413)")
     finally:
         page.remove_listener("request", record)
-    print("No hosted bottom cover; provider controls and sandbox preserved; hosted playback error advances automatically")
+    print("No hosted bottom cover; provider controls and sandbox preserved; hosted error advances and the working server is reused")
 
 
 def check_credits(page):

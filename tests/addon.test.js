@@ -48,23 +48,24 @@ test('TV rejects a relayed ElfHosted notice and falls back without changing save
   assert.strictEqual(calls.length, 1);
 });
 
-test('a hosted playback failure advances once in Auto and keeps the current position', () => {
+test('a hosted playback failure advances automatically, even from a picked server, and keeps the current position', () => {
   const code = fs.readFileSync(require.resolve('../public/main.js'), 'utf8');
   const source = code.slice(code.indexOf('  function hostedFailure('), code.indexOf('  function startEmbed('));
   const calls = [];
   const state = { mvia: 'auto', embeds: [{ name: 'One' }, { name: 'Two', url: 'https://next.example' }],
     embedIdx: 0, cin: { t: 115 }, embedResume: 0 };
-  const ctx = { state, srvName: name => name, toast() {}, hideEmbed: () => calls.push('hide'),
+  const ctx = { state, srvName: name => name, toast() {}, hideEmbed: () => calls.push('hide'), titleServerFailed: () => calls.push('forget'),
     showPlayFail: (reason, at) => calls.push([reason, at]), startEmbed: url => calls.push(url) };
   vm.runInNewContext(source, ctx);
   ctx.hostedFailure('failed');
-  assert.deepStrictEqual(calls, ['https://next.example']);
+  assert.deepStrictEqual(calls, ['forget', 'https://next.example']);
   assert.strictEqual(state.embedResume, 115);
+  calls.length = 0;
   ctx.hostedFailure('failed');
-  assert.deepStrictEqual(calls.slice(1), ['hide', ['failed', 115]]);
+  assert.deepStrictEqual(calls, ['forget', 'hide', ['failed', 115]]);
   state.embedIdx = 0; state.mvia = 'cinesrc'; calls.length = 0;
   ctx.hostedFailure('failed');
-  assert.deepStrictEqual(calls, ['hide', ['failed', 115]]);
+  assert.deepStrictEqual(calls, ['forget', 'https://next.example'], 'a manual pick falls back instead of stopping');
 });
 
 test('Auto advances for a silent known player, but leaves loaded opaque players open', () => {
@@ -84,7 +85,7 @@ test('Auto advances for a silent known player, but leaves loaded opaque players 
     setTimeout: fn => { clock.set(++id, fn); return id; }, clearTimeout: key => clock.delete(key),
     setInterval() {}, clearInterval() {}, hideSkip() {}, stopVideo() {}, focusPlayback() {},
     paintHostedControls() {}, startSubLoop() {}, subSetStream() {}, osFetchList() {}, pmsg() {}, toast() {},
-    showPlayFail() { fail++; } };
+    titleServerFailed() {}, showPlayFail() { fail++; } };
   vm.runInNewContext(source, ctx);
   ctx.startEmbed(state.embeds[0].url);
   frame.onload();
@@ -94,7 +95,7 @@ test('Auto advances for a silent known player, but leaves loaded opaque players 
   assert.strictEqual(fail, 0);
   stale();
   assert.strictEqual(fail, 0, 'a detached frame cannot fail the replacement');
-  state.embedIdx = 0; state.embedAttempts = 0; state.mvia = 'custom';
+  state.embedIdx = 0; state.embedAttempts = 0; state.mvia = 'videasy';
   const opaque = 'https://provider.example/1';
   ctx.startEmbed(opaque, 'Custom 1');
   frame.onload();

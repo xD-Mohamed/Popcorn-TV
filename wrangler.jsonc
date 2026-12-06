@@ -11,7 +11,6 @@
   "alias": { "wreq-js": "./worker/stub.js" },
   "durable_objects": { "bindings": [{ "name": "PAIR", "class_name": "PairBox" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PairBox"] }],
-  "ratelimits": [{ "name": "POPCORN_LIMIT", "namespace_id": "726156", "simple": { "limit": 300, "period": 60 } }],
   // VERCEL disables the bundled provider's local-disk cache. Add your own ANILIST_CLIENT_ID only after registering a redirect.
   "vars": { "VERCEL": "1", "ANILIST_CLIENT_ID": "59097" },
   // Private invite paths and IPTV credentials must not end up in invocation logs.

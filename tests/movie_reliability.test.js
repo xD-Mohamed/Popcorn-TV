@@ -30,7 +30,7 @@ test('hosted sources use brief, scoped HTTP evidence without claiming playback o
   assert.equal(by.vidsrcmov.health.state, 'unknown');
   assert.equal(by.vidsrcmov.health.reason, 'unprobed');
 
-  assert.equal(calls.filter(u => !u.includes('strem.io')).length, 5);
+  assert.equal(calls.filter(u => !u.includes('strem.io')).length, 6);
   calls.length = 0;
   await assert.rejects(sources({ ...series, via: 'cinesrc', t: 71 }), { status: 422 });
   assert.equal(calls.filter(u => !u.includes('strem.io')).length, 0, 'completed evidence was cached across resume points');

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { orderedEmbeds, bingeEvent, customTemplates, distinctEmbeds } = require('../public/stream-health');
+const { orderedEmbeds, bingeEvent, customTemplates, distinctEmbeds, rememberServer, preferServer, preferOrder } = require('../public/stream-health');
 
 test('only proven dead embeds are excluded from automatic playback', () => {
   const rows = [{ key: 'blocked', health: { state: 'unknown' } },{ key:'gone', health:{ state:'dead' } },
@@ -29,4 +29,22 @@ test('Auto tries each embed address only once without collapsing different playb
   const clone = { key: 'custom', url: 'https://player.example:443/watch?episode=1' };
   const b = { key: 'custom', url: 'https://player.example/watch?episode=2' };
   assert.deepEqual(distinctEmbeds([a, clone, b, null, {}]), [a, b]);
+});
+
+test('a series keeps the server that last played it, without growing storage forever', () => {
+  let saved = {};
+  for (let i = 0; i < 130; i++) saved = rememberServer(saved, 't:tt' + i, i % 2 ? 'bingeapi' : 'cinesrc', i, 120);
+  assert.equal(Object.keys(saved).length, 120);
+  assert.ok(!('t:tt0' in saved) && saved['t:tt129'].k === 'bingeapi');
+  saved = rememberServer(saved, 't:tt20', 'videasy', 500, 120);
+  assert.deepEqual(saved['t:tt20'], { k: 'videasy', t: 500 });
+  assert.equal(Object.keys(rememberServer({ bad: null, 'a:1': { k: 7 } }, 'a:2', 'animex', 1, 120)).join(), 'a:2');
+});
+
+test('the remembered server is tried first, then the normal order continues', () => {
+  const list = [{ key: 'bingeapi' }, { key: 'cinesrc' }, { key: 'videasy' }];
+  assert.deepEqual(preferServer(list, 'videasy').map(e => e.key), ['videasy', 'bingeapi', 'cinesrc']);
+  assert.equal(preferServer(list, 'gone'), list);
+  assert.equal(preferOrder('animex,animeyubi,anikoto', 'anikoto'), 'anikoto,animex,animeyubi');
+  assert.equal(preferOrder('animex,animeyubi', 'unknown'), 'animex,animeyubi');
 });

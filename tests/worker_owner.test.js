@@ -9,7 +9,7 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const host = 'https://popcorn.test';
 const key = randomBytes(12).toString('hex');
 const prefix = '/s/' + key;
-const env = { POPCORN_STAGE: '1', POPCORN_STAGE_KEY: key, POPCORN_LIMIT: { limit: async () => ({ success: true }) } };
+const env = { POPCORN_STAGE: '1', POPCORN_STAGE_KEY: key };
 async function privateFetch(path, settings = env, next = () => new Response('ok')) {
   assert.ok(existsSync(join(root, 'worker/access.mjs')), 'Worker private access is not implemented');
   const { privateFetch } = await import('../worker/access.mjs');
@@ -22,9 +22,12 @@ test('private backend rejects the bare relay and assets before dispatch', async 
   }
 });
 
-test('private route fails closed without its secret or rate-limit binding', async () => {
+test('private route fails closed without its secret, with no request-count limit', async () => {
   assert.equal((await privateFetch(prefix + '/api', { ...env, POPCORN_STAGE_KEY: '' })).status, 404);
-  assert.equal((await privateFetch(prefix + '/api', { ...env, POPCORN_LIMIT: null })).status, 503);
+  let dispatched = 0;
+  for (let i = 0; i < 400; i++) assert.equal((await privateFetch(prefix + '/api?action=tv_meta', env, () => { dispatched++; return new Response('ok'); })).status, 200);
+  assert.equal(dispatched, 400);
+  assert.doesNotMatch(read('wrangler.jsonc') + read('worker/access.mjs'), /ratelimits|POPCORN_LIMIT|Too many requests/);
 });
 
 test('scoped dispatch preserves the query and original base for HLS and pairing URLs', async () => {
@@ -40,10 +43,6 @@ test('scoped dispatch preserves the query and original base for HLS and pairing 
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
 });
 
-test('the admitted trial is rate limited before media is fetched', async () => {
-  const denied = await privateFetch(prefix + '/api?action=proxy', { ...env, POPCORN_LIMIT: { limit: async () => ({ success: false }) } }, () => assert.fail('over-limit request dispatched'));
-  assert.equal(denied.status, 429);
-});
 
 test('the app and Worker ship without the upstream owner’s endpoints, OAuth app or ad scope', () => {
   const upstream = /advaithavinash|55560|nautical-hand\.com|nap5k\.com|uplcm\.com/i;

@@ -195,6 +195,11 @@ with sync_playwright() as pw:
         assert 'جديد' in tile.locator('.collection-credit').inner_text(), name + ': stale Browse catalogue'
     page.evaluate("EA.showTab('settings',false)")
     assert 'https://popcorn-test.example' not in page.locator('#setUsing').text_content()
+    page.evaluate("EA.store.set('ea_popcorn_server','')")
+    page.evaluate("EA.openDetail({id:'tt0944947',kind:'tv',title:'Server setup fixture'})")
+    page.wait_for_function("document.getElementById('dEps').textContent.includes('Settings → Stream server')")
+    assert 'Failed to fetch' not in page.locator('#dEps').inner_text()
+    page.keyboard.press('Escape')
     assert not errors, errors
     print('Browse: shared Home banner; Egyptian rotation; Play movie, Play S1 E1, and Details via D-pad; Back restores focus; no page errors')
     browser.close()

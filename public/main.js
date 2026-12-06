@@ -269,7 +269,11 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   function iqOrder() { return iq.order(SRC_KEYS).join(','); }
   function playFailed() {                       // the stream of this source did not (or stopped) play: remember it once per attempt
     var p = state.pPlay;
-    if (p && !p.failed && p.key) { p.failed = true; if (p.ok) flushQuality(true); else iq.recordPlay(p.key, false); }       // it had started: that is a drop (counted with its quality); else a failed start
+    if (p && !p.failed && p.key) {
+      p.failed = true;
+      if (p.ok) flushQuality(true);                                      // it had started: that is a drop (counted with its quality)
+      else { iq.recordPlay(p.key, false); forgetTitleServer(state.anime, p.key); }   // a failed start
+    }
   }
   // ---- Playback quality, measured while a stream plays (stalls, resolution, seconds watched) and given to SourceIQ when playback ends or drops ----
   function qInit() { state.pq = { stalls: 0, stallMs: 0, waitAt: 0, played: 0, lastT: -1, h: 0 }; }
@@ -349,8 +353,9 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (/^(search|trending)$/.test(params.action)) return aniDirect(params).then(function (d) { if (ckey) apiCache[ckey] = { t: Date.now(), d: d }; return d; }, function () { return remote(true); });   // search: the device asks AniList itself; the server (AniList, else Kitsu) is the backup
     return remote();
     function remote(triedDirect) {
-      var url = apiBase() + '/api?' + qs;
-      var response = opts.once ? fetch(url, init) : fetchRetry(url, init, /^(sources|movie_sources|movie_home|proxy)$/.test(params.action) ? 45000 : 25000);
+      var base = apiBase(), url = base + '/api?' + qs;
+      var response = !base ? Promise.reject(new Error('No Popcorn server is set up. Open Settings → Stream server'))
+        : opts.once ? fetch(url, init) : fetchRetry(url, init, /^(sources|movie_sources|movie_home|proxy)$/.test(params.action) ? 45000 : 25000);
       return response.then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) { var er = new Error(j.error || 'HTTP ' + r.status); er.data = j; er.status = r.status; er.nojson = !Object.keys(j).length; throw er; }
@@ -2240,13 +2245,40 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (state.mvia !== 'auto' && state.mvia !== 'custom') return list;
     return PopcornStreamHealth.orderedEmbeds(list, store.get('ea_noads', false) === true, hasAds);
   }
+  // Remember the server that actually played each title, so its next episode starts there instead of retrying failed servers.
+  function titleServers() { var v = store.get('ea_title_srv', null); return v && typeof v === 'object' ? v : {}; }
+  function titleServer(a) { var v = a && !a.direct ? titleServers()[keyOf(a)] : null; return v && typeof v.k === 'string' ? v.k : ''; }
+  function rememberTitleServer(a, server) {
+    if (!a || a.direct || !server) return;
+    store.set('ea_title_srv', PopcornStreamHealth.rememberServer(titleServers(), keyOf(a), server, Date.now(), 120));
+  }
+  function forgetTitleServer(a, server) {
+    if (!a || !server || titleServer(a) !== server) return;
+    var all = titleServers(); delete all[keyOf(a)]; store.set('ea_title_srv', all);
+  }
+  function currentEmbedKey() { var e = state.embeds && state.embeds[state.embedIdx || 0]; return e && e.key || ''; }
+  function titleServerFailed() { if (!state.embedMoved) forgetTitleServer(state.anime, currentEmbedKey()); }
+  function titleServerPlaying() {
+    if (state.embedRemembered || !state.embed) return;
+    // Opaque players report no clock; two minutes on the same server without an error counts as working.
+    var opaque = state.embedLoaded && !state.embedExpected && !state.playFail && performance.now() - (state.embedStarted || 0) > 120000;
+    if (!state.embedMoved && !opaque) return;
+    state.embedRemembered = true; rememberTitleServer(state.anime, currentEmbedKey());
+  }
+  function titleOrder(a) { return PopcornStreamHealth.preferOrder(iqOrder(), titleServer(a)); }
   // The movie / TV "Servers". Each has a codename (what you pick and see); the real player's name is the small text on the right. Auto tries them in this order.
-  var SERVERS = [['cinesrc', 'Nebula', 'cinesrc'], ['videasy', 'Quasar', 'videasy'],
+  var SERVERS = [['bingeapi', 'Helios', 'bingeapi'], ['cinesrc', 'Nebula', 'cinesrc'], ['videasy', 'Quasar', 'videasy'],
                  ['2embed', 'Vega', '2embed'], ['superembed', 'Lyra', 'superembed'], ['vidsrcmov', 'Titan', 'vidsrc.mov'],
                  ['nontongo', 'Draco', 'nontongo'], ['rive', 'Cygnus', 'rive'], ['vidsrcsu', 'Atlas', 'vidsrc.su'], ['moviesapi', 'Nova', 'moviesapi.club'],
                  ['vidlink', 'Comet', 'vidlink · optional, may not work everywhere']];
   var MOVIE_SOURCES = [['auto', 'Auto (best)', 'compatible sources first']].concat(SERVERS, [['archive', 'Public domain', 'our own player']]);
   var savedMovieSource = store.get(playbackKey('ea_msrc'), 'auto');
+  // 2.21.6 moves existing installs back to automatic servers and quality once; later choices are kept.
+  if (!store.get('ea_auto_settings_2216', false)) {
+    if (savedMovieSource !== 'custom' && savedMovieSource !== 'addon') { savedMovieSource = 'auto'; store.set(playbackKey('ea_msrc'), 'auto'); }
+    store.set(playbackKey('ea_mq'), 'auto'); store.set(playbackKey('ea_q'), 'auto'); state.mq = 'auto';
+    store.set('ea_auto_settings_2216', true);
+  }
   if (savedMovieSource === 'custom' || savedMovieSource === 'addon' || MOVIE_SOURCES.some(function (row) { return row[0] === savedMovieSource; })) state.mvia = savedMovieSource;
   var SERVER_NAME = {}; SERVERS.forEach(function (o) { SERVER_NAME[o[0]] = o[1]; });
   function srvName(realName) { var n = SERVER_NAME[embedKey(realName).replace(/[^a-z0-9]/g, '')]; return n || realName; }          // "CineSrc" -> "Nebula" (names of a custom player stay as they are)
@@ -2990,7 +3022,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     var lonly = state.liteOnly || ''; state.liteOnly = '';
     var req = ED_LITE ? api(ext({ action: 'lite_sources', id: a.id, quality: state.mq !== 'auto' ? state.mq : '', addons: addonsParam(), names: addonNamesParam(), pick: lp.url, strict: String(state.mvia || '').indexOf('u:') === 0 ? 1 : 0, skip: (state.liteSkip || []).join(','), only: lonly, p2p: p2pOn() ? 1 : 0 }, isTv(a) ? { type: 'series', s: tvS(ep), e: tvE(ep) } : {}), { headers: debridHdr() })
       : movie ? requestMovieSources(a, ep, startAt, tk)
-      : (function () { var pre = takePrefetch(a, ep); if (pre) { usedPre = true; return pre; } return api({ action: 'sources', via: state.via || 'auto', audio: state.audioPref === 'dub' ? 'dub' : '', id: a.id, title: a.title, alt: a.titleRomaji || '', syn: (a.synonyms || []).join('|'), ep: ep, skip: state.srcSkip.join(','), order: iqOrder() }, { signal: state.srcCtl && state.srcCtl.signal }); })();
+      : (function () { var pre = takePrefetch(a, ep); if (pre) { usedPre = true; return pre; } return api({ action: 'sources', via: state.via || 'auto', audio: state.audioPref === 'dub' ? 'dub' : '', id: a.id, title: a.title, alt: a.titleRomaji || '', syn: (a.synonyms || []).join('|'), ep: ep, skip: state.srcSkip.join(','), order: titleOrder(a) }, { signal: state.srcCtl && state.srcCtl.signal }); })();
     req.then(function (d) {
       if (tk !== state.token) return;
       if (!movie && d.trace) iq.recordTrace(d.trace);                             // which sources answered / failed / timed out, as seen by the backend
@@ -3008,6 +3040,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
         if (state.mvia === 'custom') elist = customEmbeds(d, a, ep).concat(elist);
         else if (state.mvia === 'auto') elist = elist.concat(customEmbeds(d, a, ep));
         elist = PopcornStreamHealth.distinctEmbeds(elist);
+        if (state.mvia === 'auto') elist = PopcornStreamHealth.preferServer(elist, titleServer(a));
         if (!elist.length) { showPlayFail('no available embed for this title', startAt); return; }
         state.embeds = elist; state.embedIdx = 0;
         if (OLD_ENGINE && !state.oldTry) { showOldEng(false); return; }          // this TV cannot run the hosted players: say so instead of hanging on "fetching media"
@@ -3084,7 +3117,9 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
                      [/vidsrc\.mov/, 'VidSrc.mov'], [/bingeapi/, 'BingeAPI'], [/^akwam\.ss$/, 'Akwam'], [/vidzee/, 'VidZee'], [/vidrock/, 'VidRock'], [/111movies/, '111Movies'], [/cinemaos/, 'CinemaOS'], [/nontongo/, 'NontonGo'], [/rivestream/, 'Rive'], [/vidsrc\.su/, 'VidSrc.su'], [/embed\.su/, 'Embed.su'], [/moviesapi\.club/, 'MoviesAPI']];
   function embedNameOf(url) { var host = hostOf(url); for (var i = 0; i < EMBED_NAMES.length; i++) if (EMBED_NAMES[i][0].test(host)) return EMBED_NAMES[i][1]; return 'Hosted player'; }
   function hostedFailure(reason, requested) {
-    var next = (requested || ((state.mvia === 'auto' || state.mvia === 'custom') && (state.embedAttempts || 0) < 6)) && state.embeds[(state.embedIdx || 0) + 1];
+    titleServerFailed();
+    // A picked server that fails falls back to the remaining ones instead of stopping.
+    var next = (requested || (state.embedAttempts || 0) < 6) && state.embeds[(state.embedIdx || 0) + 1];
     var at = state.cin && state.cin.t > 1 ? state.cin.t : state.embedResume || 0;
     if (next) {
       state.embedResume = at;
@@ -3099,8 +3134,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   function armHostedStartup(f, tk, delay) {
     clearTimeout(state.embedDog);
     state.embedDog = setTimeout(function () {
-      if (tk !== state.token || !state.embed || $('embedFrame') !== f || state.embedMoved || state.embedPausedByUser ||
-          (state.mvia !== 'auto' && state.mvia !== 'custom')) return;
+      if (tk !== state.token || !state.embed || $('embedFrame') !== f || state.embedMoved || state.embedPausedByUser) return;
       // A loaded opaque iframe might be playing normally. Silence is a failure
       // signal only for known telemetry providers; explicit internal errors count even while focused.
       if (!state.embedRetrying && (state.providerFocus || (state.embedLoaded && !state.embedExpected && !state.embedHeard))) return;
@@ -3128,6 +3162,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     state.cin = { t: 0, d: 0, paused: true, stamp: performance.now(), live: false };
     state.vcNoCmd = false; state.vcChk = null; state.embedHeard = false; state.providerFocus = false;
     state.embedRetrying = false; state.embedLoaded = false;
+    state.embedStarted = performance.now(); state.embedRemembered = false;
     state.embedExpected = !customName && /^(?:cinesrc\.st|vidfast\.vc|vidcore\.io|player\.videasy\.to|bingeapi\.st)$/.test(dest.hostname);
     state.playFail = false; state.embedOrigin = dest.origin; state.src = null; state.pPlay = null;
     $('player').removeAttribute('data-provider-focus'); focusPlayback();
@@ -3160,6 +3195,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       var t = state.cin ? +state.cin.t || 0 : 0;
       if (state.embedLastT !== null && t > state.embedLastT + 0.5) state.embedMoved = true;
       state.embedLastT = t;
+      titleServerPlaying();
     }, 1000);
     armHostedStartup(f, state.token, clickToPlay ? 45000 : state.embedKind === 'binge' ? 26000 : 15000);
     startSubLoop();                                  // OpenSubtitles overlay, locked to the player clock
@@ -4517,7 +4553,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     clearTimeout(state.waitTimer); pmsg('', false); paintPlayBtn();
     if (state.pq && state.pq.waitAt) { state.pq.stallMs += Date.now() - state.pq.waitAt; state.pq.waitAt = 0; }
     var p = state.pPlay;
-    if (p && !p.ok && p.key && state.anime && !isVid(state.anime)) { p.ok = true; iq.recordPlay(p.key, true, performance.now() - p.t0); }      // time to first frame
+    if (p && !p.ok && p.key && state.anime && !isVid(state.anime)) { p.ok = true; iq.recordPlay(p.key, true, performance.now() - p.t0); rememberTitleServer(state.anime, p.key); }      // time to first frame
   });
   video.addEventListener('pause', function () { if (state.liveOn || state.embed) return; paintPlayBtn(); hud(); });
   video.addEventListener('waiting', function () {
@@ -4546,7 +4582,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     });
   }
   function sourceParams(a, ep) {
-    return { action: 'sources', via: state.via || 'auto', audio: state.audioPref === 'dub' ? 'dub' : '', id: a.id, title: a.title, alt: a.titleRomaji || '', syn: (a.synonyms || []).join('|'), ep: ep, skip: '', order: iqOrder() };
+    return { action: 'sources', via: state.via || 'auto', audio: state.audioPref === 'dub' ? 'dub' : '', id: a.id, title: a.title, alt: a.titleRomaji || '', syn: (a.synonyms || []).join('|'), ep: ep, skip: '', order: titleOrder(a) };
   }
   function abortSources() {                         // leaving a search / episode: stop work nobody is waiting for
     if (state.srcCtl) { try { state.srcCtl.abort(); } catch (e) {} state.srcCtl = null; }

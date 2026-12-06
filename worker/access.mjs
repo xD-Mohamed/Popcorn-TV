@@ -34,12 +34,6 @@ export async function privateFetch(request, env, next) {
   }
   url.pathname = url.pathname.slice(prefix.length);
   const isApi = url.pathname === '/api' || url.pathname === '/api/';
-  if (isApi) {
-    if (!env.POPCORN_LIMIT) return reply('Service unavailable', 503);
-    const { success } = await env.POPCORN_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
-    if (!success) return reply('Too many requests', 429, { 'Retry-After': '60', 'Access-Control-Allow-Origin': '*' });
-  }
-
   const res = await next(new Request(url, request), url.origin + prefix);
   const headers = new Headers(res.headers);
   for (const [name, value] of Object.entries(noCache)) headers.set(name, value);
