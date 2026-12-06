@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const movies = require('../lib/movies');
 
-test('Hosted servers: 2Embed, SuperEmbed, BingeAPI, VidSrc.mov, VidSrc.su ...: movie and episode addresses; the old VidSrc domains are gone; VidLink stays optional', async () => {
+const RETIRED = ['vidfast', 'vidcore', 'bingeapi', 'vidzee', 'vidrock', '111movies', 'cinemaos', 'embedsu', 'vidsrcto', 'vidsrcme', 'vidsrccc'];
+
+test('only active hosted servers produce movie and TV URLs; retired picks fall back without probing them', async () => {
   const real = global.fetch;
   global.fetch = () => Promise.resolve(new Response(JSON.stringify({ meta: { moviedb_id: 550 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
   try {
@@ -13,33 +15,28 @@ test('Hosted servers: 2Embed, SuperEmbed, BingeAPI, VidSrc.mov, VidSrc.su ...: m
     const by = Object.fromEntries(m.embeds.map(e => [e.key, e.url]));
     assert.strictEqual(by['2embed'], 'https://www.2embed.cc/embed/550');
     assert.strictEqual(by.superembed, 'https://multiembed.mov/?video_id=tt0137523');
-    assert.strictEqual(by.bingeapi, 'https://bingeapi.st/embed/movie/550');
+
     assert.strictEqual(by.vidsrcmov, 'https://vidsrc.mov/embed/movie/550');
-    for (const gone of ['vidsrcto', 'vidsrcme', 'vidsrccc']) assert.ok(!(gone in by), gone + ' was removed');
-    assert.strictEqual(by.vidzee, 'https://player.vidzee.wtf/embed/movie/550');
-    assert.strictEqual(by.vidrock, 'https://vidrock.net/movie/550');
-    assert.strictEqual(by['111movies'], 'https://111movies.com/movie/550');
-    assert.strictEqual(by.cinemaos, 'https://cinemaos.tech/player/550');
+    for (const gone of RETIRED) assert.ok(!(gone in by), gone + ' was removed');
     assert.strictEqual(by.nontongo, 'https://nontongo.win/embed/movie/550');
     assert.strictEqual(by.rive, 'https://www.rivestream.app/embed?type=movie&id=550');
     assert.strictEqual(by.vidsrcsu, 'https://vidsrc.su/movie/550');
     const keys = m.embeds.map(e => e.key);
-    assert.ok(keys.indexOf('videasy') < keys.indexOf('2embed') && keys.indexOf('2embed') < keys.indexOf('vidsrcmov') && keys.indexOf('videasy') < keys.indexOf('bingeapi') && !keys.includes('vidlink') && !keys.some(k => /^vidsrc(to|me|cc)$/.test(k)), keys.join());
+    assert.ok(keys.indexOf('videasy') < keys.indexOf('2embed') && keys.indexOf('2embed') < keys.indexOf('vidsrcmov') && !keys.includes('vidlink'), keys.join());
     const t = await movies.sources({ id: 'tt0944947', type: 'series', s: '2', e: '3', title: 'x' });
     const tv = Object.fromEntries(t.embeds.map(e => [e.key, e.url]));
     assert.strictEqual(tv['2embed'], 'https://www.2embed.cc/embedtv/550&s=2&e=3');
     assert.strictEqual(tv.superembed, 'https://multiembed.mov/?video_id=tt0944947&s=2&e=3');
-    assert.strictEqual(tv.bingeapi, 'https://bingeapi.st/embed/tv/550/2/3');
+
     assert.strictEqual(tv.vidsrcmov, 'https://vidsrc.mov/embed/tv/550/2/3');
-    assert.ok(!('vidsrcto' in tv) && !('vidsrcme' in tv) && !('vidsrccc' in tv));
-    assert.strictEqual(tv.vidrock, 'https://vidrock.net/tv/550/2/3');
-    assert.strictEqual(tv['111movies'], 'https://111movies.com/tv/550/2/3');
-    assert.strictEqual(tv.cinemaos, 'https://cinemaos.tech/player/550/2/3');
+    for (const gone of RETIRED) assert.ok(!(gone in tv), gone + ' was removed from TV');
     assert.strictEqual(tv.nontongo, 'https://nontongo.win/embed/tv/550/2/3');
     assert.strictEqual(tv.rive, 'https://www.rivestream.app/embed?type=tv&id=550&season=2&episode=3');
     assert.strictEqual(tv.vidsrcsu, 'https://vidsrc.su/tv/550/2/3');
     const pick = await movies.sources({ id: 'tt0137523', title: 'x', via: 'vidsrcmov' });
     assert.strictEqual(pick.embeds[0].key, 'vidsrcmov', 'a picked server goes first');
+    const retired = await movies.sources({ id: 'tt0137523', title: 'x', via: 'cinemaos' });
+    assert.deepStrictEqual(retired.embeds.map(e=>e.key), keys);
   } finally { global.fetch = real; }
 });
 
@@ -63,13 +60,13 @@ test('Servers: codenames with the real source in small text on the right; remove
   const main = fs.readFileSync(path.join(__dirname, '..', 'public/main.js'), 'utf8');
   const list = /var SERVERS = \[([\s\S]*?)\];\r?\n  var MOVIE_SOURCES/.exec(main)[1], rows = [...list.matchAll(/\['([^']+)', '([^']+)', '([^']+)'\]/g)].map(m => [m[1], m[2], m[3]]);
   const keys = rows.map(r => r[0]), names = rows.map(r => r[1]);
-  assert.deepStrictEqual(rows.slice(0, 2).map(r => r.slice(0, 2)), [['cinesrc', 'Nebula'], ['vidfast', 'Pulsar']]);
+  assert.deepStrictEqual(rows.slice(0, 2).map(r => r.slice(0, 2)), [['cinesrc', 'Nebula'], ['videasy', 'Quasar']]);
   assert.strictEqual(new Set(names).size, names.length, 'every server has its own codename'); assert.ok(names.every(n => /^[A-Z][a-z]+$/.test(n)));
   assert.ok(rows.every(r => r[2].length > 2), 'the real source is the small text on the right'); assert.ok(!rows.some(r => /nebula|pulsar/i.test(r[2])));
-  for (const k of ['bingeapi', 'vidsrcmov', 'vidsrcsu']) assert.ok(keys.includes(k), k); for (const k of ['vidsrcto', 'vidsrcme', 'vidsrccc']) assert.ok(!keys.includes(k), k + ' removed');
+  for (const k of ['vidsrcmov', 'vidsrcsu']) assert.ok(keys.includes(k), k); for (const k of RETIRED) assert.ok(!keys.includes(k), k + ' removed');
   assert.ok(!/vidsrc\.(to|me|cc|sh)/.test(main.replace(/\/\/.*$/gm, '')), 'no old VidSrc domain is referenced');
   assert.match(main, /label: 'Server', opts: MOVIE_SOURCES/); assert.match(main, /label: movie \? 'Server' : 'Source'/); assert.match(main, /srvName\(state\.embedName\) \+ ' did not play/);
-  assert.match(main, /\|vidsrcmov\|bingeapi\|/, 'a saved choice of a removed server falls back to Auto');
+  assert.match(main, /MOVIE_SOURCES\.some\(function \(row\) \{ return row\[0\] === savedMovieSource;/, 'restore saved choices from the active menu only');
 });
 
 test('Player upgrade: cross-browser fullscreen, Safari native HLS, mute / speed / picture-in-picture / AirPlay, wheel volume, seek tooltip, D-pad control of the buttons', () => {

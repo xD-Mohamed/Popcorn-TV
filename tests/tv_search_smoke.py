@@ -486,7 +486,8 @@ def check_provider_fallback(page):
             document.getElementById('embedFrame').src.endsWith('source=first')""")
         frame = page.locator("#embedFrame")
         assert frame.get_attribute("sandbox") == "allow-scripts allow-same-origin allow-presentation"
-        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == '\"\"'
+        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == 'none'
+        assert page.locator('#phud .pbottom').is_visible()
         page.locator('#phud [data-act="menu"]').click()
         page.locator('#mrows .mrow').filter(has_text="Advanced").click()
         page.locator('#mrows .mrow').filter(has_text="Provider controls").filter(has_text="Open").click()
@@ -494,7 +495,8 @@ def check_provider_fallback(page):
         unmute = page.frame_locator('#embedFrame').locator('#unmute')
         unmute.click(); assert unmute.inner_text() == 'On'
         page.evaluate("EA_key(10009)")
-        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == '\"\"'
+        assert page.locator('#phud').evaluate("e => getComputedStyle(e,'::before').content") == 'none'
+        assert page.locator('#phud .pbottom').is_visible()
         def failure(origin):
             page.evaluate("""origin => window.dispatchEvent(new MessageEvent('message',{
                 source:document.getElementById('embedFrame').contentWindow, origin,
@@ -509,7 +511,7 @@ def check_provider_fallback(page):
         page.evaluate("EA_key(413)")
     finally:
         page.remove_listener("request", record)
-    print("Provider notice rejected before loading; hosted playback error advances automatically")
+    print("No hosted bottom cover; provider controls and sandbox preserved; hosted playback error advances automatically")
 
 
 def check_credits(page):

@@ -280,3 +280,21 @@ test('a token-backed lookup uses the verified Fakhr El Delta crosswalk in both l
   }
   assert.equal(calls.filter(({ url }) => url.pathname === `/3/tv/${FAKHR_TMDB}`).length, 3);
 });
+
+test('extra Egyptian shelves use bounded pages and recheck the exact country, language and identity', async t => {
+  const { page } = require('../lib/arabcinemeta');
+  const calls = upstream(t, url => {
+    assert.equal(url.hostname, ARAB);
+    if (url.pathname.startsWith('/catalog/movie/')) return { metas: [{ id: 'tt10001001' }, { id: 'tt10001002' }, { id: 'tt10001003' }, { id: 'tt10001001' }] };
+    const id = url.pathname.split('/').at(-1).split('.')[0];
+    return { meta: { id, type: 'movie', name: 'عنوان مصري', originalTitle: 'Egyptian title', country: id.endsWith('2') ? 'Kuwait' : 'Egypt, EG',
+      language: id.endsWith('3') ? 'English' : 'Arabic', poster: 'https://image.tmdb.org/t/p/w500/fixture.jpg' } };
+  });
+  const data = await page('movie', 0);
+  assert.deepEqual(data.items.map(x=>x.id), ['tt10001001']);
+  assert.equal(data.next, 1);
+  assert.equal(calls.length, 4);
+  await page('movie', 1);
+  assert.notEqual(calls[0].url.href,calls[4].url.href);
+  assert.deepEqual(await page('movie', 30), { items: [], next: null });
+});

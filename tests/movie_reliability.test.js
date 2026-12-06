@@ -15,32 +15,49 @@ test('hosted sources use brief, scoped HTTP evidence without claiming playback o
     if (url.hostname.endsWith('.strem.io')) return meta();
     assert.equal(o.redirect, 'manual');
     if (url.hostname === 'cinesrc.st') return url.searchParams.get('e') === '1' ? new Response(null, { status: 410 }) : html();
-    if (url.hostname === 'vidfast.vc') return new Response(null, { status: 302, headers: { location: 'https://cdn.example/frame' } });
+    if (url.hostname === 'player.videasy.to') return new Response(null, { status: 302, headers: { location: 'https://cdn.example/frame' } });
     if (url.hostname === 'cdn.example') return html();
-    if (url.hostname === 'vidcore.io') return new Response(null, { status: 403 });
+    if (url.hostname === 'www.2embed.cc') return new Response(null, { status: 403 });
     throw new Error('extra probe');
   };
   t.after(() => { global.fetch = original; });
   const first = await sources(series);
   const by = Object.fromEntries(first.embeds.map(c => [c.key, c]));
-  assert.equal(by.cinesrc.health?.state, 'dead');
-  assert.equal(by.cinesrc.health.reason, 'http-410');
-  assert.equal(by.vidfast.health.state, 'reachable');
-  assert.match(by.vidfast.url, /^https:\/\/vidfast\.vc\/tv\/tt39676651\/1\/1\?/);
-  assert.equal(by.vidcore.health.state, 'unknown');
-  assert.equal(by.vidcore.health.reason, 'http-403');
-  assert.equal(by.videasy.health.state, 'unknown');
-  assert.equal(by.videasy.health.reason, 'unprobed');
-  assert.equal(first.embeds.at(-1).key, 'cinesrc');
+  assert.equal(by.cinesrc, undefined, 'a known missing embed is removed from the actual plan');
+  assert.equal(by.videasy.health.state, 'reachable');
+  assert.match(by.videasy.url, /^https:\/\/player\.videasy\.to\/tv\/297621\/1\/1\?/);
+  assert.equal(by['2embed'].health.state, 'unknown');
+  assert.equal(by['2embed'].health.reason, 'http-403');
+  assert.equal(by.superembed.health.state, 'unknown');
+  assert.equal(by.superembed.health.reason, 'unprobed');
+
   assert.equal(calls.filter(u => !u.includes('strem.io')).length, 4);
   calls.length = 0;
-  const picked = await sources({ ...series, via: 'cinesrc', t: 71 });
-  assert.equal(picked.embeds[0].key, 'cinesrc');
-  assert.equal(picked.embeds[0].health.state, 'dead');
-  assert.match(picked.embeds[0].url, /&t=71&/);
+  await assert.rejects(sources({ ...series, via: 'cinesrc', t: 71 }), { status: 422 });
   assert.equal(calls.filter(u => !u.includes('strem.io')).length, 0, 'completed evidence was cached across resume points');
   const second = await sources({ ...series, e: 2 });
   assert.equal(second.embeds.find(c => c.key === 'cinesrc').health.state, 'reachable', 'episode 1 cannot poison episode 2');
+});
+
+test('embed refusals and verification pages are filtered, unlike a plain 403', async t => {
+  const { annotate } = require('../lib/movie-health');
+  const h = [
+    { 'X-Frame-Options': 'SAMEORIGIN' },
+    { 'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'" },
+    { 'CF-Mitigated': 'challenge' },
+  ];
+  t.mock.method(globalThis, 'fetch', async u => {
+    const index = Number(new URL(u).pathname.slice(1));
+    if (index === 3) return new Response(null, { status: 403 });
+    return new Response('<html>No player</html>', { headers: { 'Content-Type': 'text/html', ...h[index] }, status: index === 2 ? 403 : 200 });
+  });
+  const list = i => [{ key: 'fixture', url: `https://frame-health.test/${i}` }];
+  for (const i of h.keys()) {
+    const [{ health }] = await annotate(list(i), { via: 'fixture', check: true, signal: null });
+    assert.deepEqual([health.state, health.reason], ['dead', i === 2 ? 'verification-required' : 'frame-denied']);
+  }
+  const [{ health }] = await annotate(list(3), { via: 'fixture', check: true, signal: null });
+  assert.deepEqual([health.state, health.reason], ['unknown', 'http-403']);
 });
 
 test('a stalled iframe probe is aborted and is not a dead player', async t => {
@@ -64,7 +81,7 @@ test('the verified episode ID is unchanged across embed routes', async t => {
   global.fetch = async u => u.includes('strem.io') ? meta() : html();
   t.after(() => { global.fetch = original; });
   const result = await sources(series);
-  assert.ok(result.embeds.some(c => c.key === 'bingeapi' && /\/tv\/297621\/1\/1(?:\?|$)/.test(c.url)));
+  assert.ok(result.embeds.some(c => c.key === 'vidsrcmov' && /\/tv\/297621\/1\/1(?:\?|$)/.test(c.url)));
   assert.ok(result.embeds.every(c => !c.url.includes('watchit.com')));
 });
 
@@ -107,7 +124,7 @@ test('a selected TMDB-driven player uses only a corroborated typed hint', async 
   await assert.rejects(sources({ ...pref, tmdb: 1 }), { status: 422 });
   const auto = await sources({ ...pref, via: 'auto', tmdb: 1 });
   assert.equal(auto.tmdb, null);
-  assert.ok(auto.embeds.some(e => e.key === 'vidfast'));
+  assert.ok(auto.embeds.some(e => e.key === 'superembed'));
 });
 
 test('a hung manifest, best-ranked stream and subtitle fetch do not hold a readable fallback', async t => {
@@ -145,7 +162,7 @@ test('late catalogue and archive requests leave IMDb embeds available within the
   t.after(() => { global.fetch = original; });
   const result = await sources({ id: 'tt10000008', title: 'Old film', year: '1949' }, { deadline: Date.now() + 100 });
   assert.equal(result.tmdb, null);
-  assert.ok(result.embeds.some(c => c.key === 'vidfast'));
+  assert.ok(result.embeds.some(c => c.key === 'superembed'));
   assert.equal(signals.length, 2);
   assert.ok(signals.every(signal => signal.aborted));
 });

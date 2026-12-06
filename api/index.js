@@ -19,6 +19,7 @@ try {
 const accounts = require('../lib/accounts');
 const movies = require('../lib/movies');
 const cinemeta = require('../lib/cinemeta');
+const egyptCatalogue = require('../lib/arabcinemeta');
 const extras = require('../lib/extras');
 const addons = require('../lib/addons');
 const { Readable } = require('node:stream');
@@ -740,6 +741,12 @@ async function handle(req, res) {
       // ---- movies (Cinemeta metadata; Stremio addons + Internet Archive streams) ----
       case 'movies_home':                                  // type=series: TV shows
         return send(res, 200, await turbo.cached('mh:' + (q.type || ''), 30 * 60 * 1000, () => cinemeta.home(q.type)), 's-maxage=1800');
+      case 'egypt_catalogue': {
+        const type = q.type, raw = String(q.page ?? '0');
+        if (!['movie', 'series'].includes(type) || !/^[0-9]$/.test(raw)) return send(res, 400, { error: 'invalid Egyptian catalogue page' }, 'no-store');
+        const data = await turbo.cached('ec:' + type + ':' + raw, 30 * 60 * 1000, () => egyptCatalogue.page(type, Number(raw)));
+        return send(res, 200, data, 's-maxage=1800');
+      }
       case 'movies_search':
         if (!q.q) return send(res, 400, { error: 'q required' }, 'no-store');
         return send(res, 200, { results: await cinemeta.search(q.q, q.type) }, 's-maxage=600');

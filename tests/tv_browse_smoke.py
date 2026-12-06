@@ -11,6 +11,15 @@ revision = ''
 def route_fixture(route):
     u = urlsplit(route.request.url)
     q = parse_qs(u.query)
+    if u.hostname == 'popcorn-test.example' and q.get('action') == ['egypt_catalogue']:
+        tv = q.get('type') == ['series']
+        n = int(q.get('page', ['0'])[0])
+        kind = 'tv' if tv else 'movie'
+        card = dict(id=f'tt301{int(tv)}{n:02d}', kind=kind, titleAr=f'عنوان مصري {n}', title=f'عنوان مصري {n}',
+                    titleEn=f'Egyptian title {n}', cover=PIXEL, originCountry='EG', originalLanguage='ar')
+        cards = [card,dict(card, id='tt8943225', originCountry='SA', title='عمل غير مصري', titleAr='عمل غير مصري')]
+        route.fulfill(json={'items':cards, 'next':n+1 if n<2 else None},headers={'Access-Control-Allow-Origin':'*'})
+        return
     if u.hostname == 'popcorn-test.example' and q.get('action') == ['movies_home']:
         tv = q.get('type') == ['series']
         title = ('فخر الدلتا' if tv else 'الفيل الأزرق') + revision
@@ -62,12 +71,26 @@ with sync_playwright() as pw:
     arabic.click()
     page.locator('#arabic-movie .card').nth(1).wait_for()
     page.locator('#arabic-tv .card').nth(1).wait_for()
-    assert page.locator('#arabic-movie .card').count() == 2
-    assert page.locator('#arabic-tv .card').count() == 2
+    page.locator('#arabic-movie .card').nth(3).wait_for()
+    page.locator('#arabic-tv .card').nth(3).wait_for()
+    assert page.locator('#arabic-movie .card').count() == 4
+    assert page.locator('#arabic-tv .card').count() == 4
+    page.get_by_role('button', name='عرض أفلام أكتر').click()
+    page.locator('#arabic-movie .card').nth(4).wait_for()
+    assert page.locator('#arabic-tv .card').count() == 4
+    assert 'عمل غير مصري' not in page.locator('#genreGrid').inner_text()
     assert 'عمل خليجي' not in page.locator('#genreGrid').inner_text()
     assert 'فخر الدلتا' in page.locator('#arabic-tv').inner_text()
-    assert 'Pride of the Delta' in page.locator('#arabic-tv').inner_text()
-    assert page.locator('#arabic-tv .ct').first.get_attribute('dir') == 'auto'
+    assert 'Pride of the Delta' not in page.locator('#arabic-tv').inner_text()
+    title = page.locator('#arabic-tv .card').filter(has_text='فخر الدلتا').first
+    assert title.locator('.ct').count() == 1
+    assert title.locator('.ct').get_attribute('dir') == 'auto'
+    assert title.locator('.ct').evaluate("e => getComputedStyle(e).textAlign") == 'left'
+    title.click()
+    assert page.locator('#dTitle').text_content() == 'فخر الدلتا'
+    assert page.locator('#dTitle').evaluate("e => getComputedStyle(e).textAlign") == 'left'
+    assert not page.locator('#dTitleEn').count()
+    page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     arabic.wait_for()
     assert 'focused' in arabic.get_attribute('class')
@@ -82,5 +105,5 @@ with sync_playwright() as pw:
     page.evaluate("EA.showTab('settings',false)")
     assert 'https://popcorn-test.example' not in page.locator('#setUsing').text_content()
     assert not errors, errors
-    print('Browse: four collections; genre controls collapsed; bilingual Arabic film and series shelves; Back restores focus; no page errors')
+    print('Browse: four collections; paged Egyptian films and series; Arabic-only left-aligned titles; Back restores focus; no page errors')
     browser.close()

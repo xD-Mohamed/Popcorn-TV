@@ -124,7 +124,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     view: 'home', tab: 'home', focusEl: null, anime: null, ep: 1, hls: null, token: 0,
     hero: [], heroIdx: 0, heroTimer: null, hudTimer: null, lastSave: 0, returnFocus: null,
     genre: '', epRange: 0, searchTimer: null, trackUrls: [],
-    mode: 'anime', smode: 'all', speed: 1, audioPref: store.get('ea_audio', 'sub'), srcAudio: 'sub', cache: {}, skip: null, mvia: (function () { var v = store.get(playbackKey('ea_msrc'), 'auto'); return /^(auto|vidcore|vidfast|videasy|cinesrc|archive|custom|addon|2embed|superembed|vidsrcmov|bingeapi|vidzee|vidrock|111movies|cinemaos|nontongo|rive|vidsrcsu|embedsu|moviesapi|vidlink)$/.test(v) ? v : 'auto'; })(), mq: store.get(playbackKey('ea_mq'), 'auto')
+    mode: 'anime', smode: 'all', speed: 1, audioPref: store.get('ea_audio', 'sub'), srcAudio: 'sub', cache: {}, skip: null, mvia: 'auto', mq: store.get(playbackKey('ea_mq'), 'auto')
   };
 
   // ======================= Persistence =======================
@@ -150,7 +150,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   }
   function paintAirBadges() { var cs = document.querySelectorAll('#rows .card, #listGrid .card, #searchGrid .card'); for (var i = 0; i < cs.length; i++) paintAir(cs[i]); }
   function tname(a) { return a.titleAr && isVid(a) ? a.titleAr : a.titleRomaji && cardPref('ea_tlang', 'en') === 'romaji' ? a.titleRomaji : a.title; }
-  function titleEnglish(a) { return a && a.titleAr && a.titleEn && a.titleEn !== a.titleAr ? a.titleEn : ''; }
+
   function isEgyptianArabic(a) { return isVid(a) && a.originCountry === 'EG' && a.originalLanguage === 'ar' && !!a.titleAr; }
   function keyOf(a) { return (a.kind === 'movie' ? 'm:' : a.kind === 'tv' ? 't:' : 'a:') + a.id; }
   function slim(a) {
@@ -512,7 +512,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (extra && extra.st) p.appendChild(el('div', 'badge st st-' + extra.st, esc(ST_LABEL[extra.st] || extra.st)));
     c.appendChild(p);
     var title = el('div', 'ct'); title.textContent = label; title.dir = 'auto'; c.appendChild(title);
-    if (titleEnglish(a)) { var alias = el('div', 'ct title-secondary'); alias.textContent = titleEnglish(a); alias.dir = 'auto'; c.appendChild(alias); }
+
     c.__anime = a;
     if (a.next && (!extra || extra.st)) paintAir(c);
     if (extra && extra.cont) { c.__cont = extra; }
@@ -917,24 +917,55 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     $('browseSections').className = ''; $('viewBrowse').querySelector('h2').textContent = 'Browse';
     if (genreButton && document.body.contains(genreButton)) setFocus(genreButton);
   }
+  function arabicDeck(grid, kind) {
+    var section = el('section', 'browse-arabic-shelf');
+    var heading = el('h3', 'browse-arabic-heading', kind === 'movie' ? 'أفلام مصرية' : 'مسلسلات مصرية');
+    heading.dir = 'rtl'; section.appendChild(heading);
+    var deck = el('div', 'cards browse-arabic-row'); deck.id = 'arabic-' + kind; section.appendChild(deck);
+    var more = el('button', 'browse-item browse-arabic-more focusable', kind === 'movie' ? 'عرض أفلام أكتر' : 'عرض مسلسلات أكتر');
+    more.dir = 'rtl'; more.__arabicMore = deck; more.hidden = !apiBase(); section.appendChild(more);
+    deck.__more = more; deck.__next = 0; deck.__kind = kind; deck.__grid = grid; deck.__label = more.textContent;
+    grid.appendChild(section);
+    return deck;
+  }
+  function addArabicCards(deck, items) {
+    var seen = deck.__grid.__shown, first;
+    items.forEach(function (a) {
+      if (!a || a.kind !== deck.__kind || !isEgyptianArabic(a) || !a.id) return;
+      var k = keyOf(a), cross = a.catalogId;
+      if (seen[k] || cross && seen[cross]) return;
+      seen[k] = true; if (cross) seen[cross] = true;
+      var node = card(a); deck.appendChild(node); if (!first) first = node;
+    });
+    if ($('arabicWaiting') && deck.firstChild) $('arabicWaiting').className = 'hidden';
+    return first;
+  }
+  function moreArabic(deck, auto) {
+    if (!apiBase() || deck.__busy || deck.__next === null) return;
+    var button = deck.__more, page = deck.__next;
+    deck.__busy = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'جاري التحميل…';
+    function current() { return $('genreGrid') === deck.__grid && openGenre === 'Arabic'; }
+    function ready(text) { deck.__busy = false; button.textContent = text; button.removeAttribute('aria-busy'); }
+    api({ action: 'egypt_catalogue', type: deck.__kind === 'tv' ? 'series' : 'movie', page: page }).then(function (d) {
+      if (!current()) return;
+      var first = addArabicCards(deck, Array.isArray(d.items) ? d.items : []);
+      deck.__next = d.next === page + 1 && d.next <= 9 ? d.next : null;
+      ready(deck.__label); button.hidden = deck.__next === null;
+      if (!auto && state.view === 'browse' && state.focusEl === button && (first || button.hidden)) setFocus(first || deck.lastElementChild || $('genreBack'));
+      if (auto > 1 && deck.__next !== null) moreArabic(deck, auto - 1);
+    }, function () {
+      if (current()) ready('إعادة المحاولة');
+    });
+  }
   function fillGenreGrid(entries) {
     var grid = $('genreGrid');
     if (!grid || !openGenre) return;
     if (openGenre === 'Arabic') {
       ['movie', 'tv'].forEach(function (kind) {
         var items = entries.filter(function (e) { return e.a.kind === kind && isEgyptianArabic(e.a); }).map(function (e) { return e.a; });
-        if (!items.length) return;
-        var deck = $('arabic-' + kind);
-        if (!deck) {
-          grid.appendChild(el('h3', 'browse-arabic-heading', kind === 'movie' ? 'أفلام مصرية · Egyptian Movies' : 'مسلسلات مصرية · Egyptian Series'));
-          deck = el('div', 'cards browse-arabic-row'); deck.id = 'arabic-' + kind; grid.appendChild(deck);
-        }
-        items.slice(0, 24).forEach(function (a) {
-          var key = a.catalogId || keyOf(a);
-          if (!grid.__shown[key]) { grid.__shown[key] = true; deck.appendChild(card(a)); }
-        });
+        var deck = $('arabic-' + kind) || arabicDeck(grid, kind);
+        addArabicCards(deck, items);
       });
-      if ($('arabicWaiting')) $('arabicWaiting').className = grid.firstChild ? 'hidden' : 'msg';
       return;
     }
     var matching = entries.filter(function (e) { return e.genres.indexOf(genreKey(openGenre)) >= 0; });
@@ -949,10 +980,11 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     $('browseSections').className = 'hidden'; $('viewBrowse').querySelector('h2').textContent = arabic ? 'عربي' : openGenre;
     box.className = ''; box.innerHTML = '';
     var back = el('button', 'browse-item focusable', ic('left') + 'Back to Browse'); back.id = 'genreBack'; box.appendChild(back);
-    if (arabic) { var waiting = el('p', 'msg', 'Arabic titles will appear as the catalogue loads.'); waiting.id = 'arabicWaiting'; box.appendChild(waiting); }
+    if (arabic) { var waiting = el('p', 'msg', 'جاري تحميل الأفلام والمسلسلات المصرية…'); waiting.id = 'arabicWaiting'; box.appendChild(waiting); }
     grid.id = 'genreGrid'; grid.__shown = Object.create(null); box.appendChild(grid);
     fillGenreGrid(catalogueTitles());
     setFocus(grid.querySelector('.focusable') || back);
+    if (arabic) ['movie', 'tv'].forEach(function (kind) { moreArabic($('arabic-' + kind), 2); });
   }
   function renderBrowse(focusContent) {
     var box = $('browseSections'), panel = $('genrePanel'), visit = ++genreVisit;
@@ -1397,7 +1429,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       var movie = isVid(a);
       var airTag = a.next && airBadgeOn() && a.next.at * 1000 - Date.now() < 4 * 86400000 ? '<span class="tag air">New episode ' + a.next.ep + ' ' + airIn(a.next.at) + '</span>' : '';
       $('heroTitle').textContent = tname(a); $('heroTitle').dir = 'auto';
-      $('heroTitleEn').textContent = titleEnglish(a); $('heroTitleEn').className = titleEnglish(a) ? 'title-secondary' : 'hidden';
+
       if (!UI_MODERN || ED_LITE) {                                                                // Compact metadata: one clean line, "Movie • Horror • 1h 35m • 2026 • IMDb 7.5"
         var parts = [movie ? (isTv(a) ? 'TV Show' : 'Movie') : 'Anime'].concat((a.genres || []).slice(0, 2), [movie ? runtimeOf(a.runtime) : overviewEpisodeLabel(a), a.year]).filter(Boolean);
         $('heroTags').innerHTML = airTag;
@@ -2031,7 +2063,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     }
     clearCards($('dMore'));
     $('dTitle').textContent = tname(group[0] || a); $('dTitle').dir = 'auto';
-    $('dTitleEn').textContent = titleEnglish(a); $('dTitleEn').className = titleEnglish(a) ? 'title-secondary' : 'hidden';
+
     paintTitleMetadata(a);
     paintGenres(a); paintExtra(a);
     $('dBack').innerHTML = ic('back') + 'Back';
@@ -2145,11 +2177,13 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     return PopcornStreamHealth.orderedEmbeds(list, store.get('ea_noads', false) === true, hasAds);
   }
   // The movie / TV "Servers". Each has a codename (what you pick and see); the real player's name is the small text on the right. Auto tries them in this order.
-  var SERVERS = [['cinesrc', 'Nebula', 'cinesrc'], ['vidfast', 'Pulsar', 'vidfast'], ['vidcore', 'Orion', 'vidcore'], ['videasy', 'Quasar', 'videasy'], ['bingeapi', 'Helios', 'bingeapi'],
-                 ['2embed', 'Vega', '2embed'], ['superembed', 'Lyra', 'superembed'], ['vidsrcmov', 'Titan', 'vidsrc.mov'], ['vidzee', 'Rigel', 'vidzee'], ['vidrock', 'Altair', 'vidrock'],
-                 ['111movies', 'Sirius', '111movies'], ['cinemaos', 'Cosmos', 'cinemaos'], ['nontongo', 'Draco', 'nontongo'], ['rive', 'Cygnus', 'rive'], ['vidsrcsu', 'Atlas', 'vidsrc.su'], ['embedsu', 'Zenith', 'embed.su'], ['moviesapi', 'Nova', 'moviesapi.club'],
+  var SERVERS = [['cinesrc', 'Nebula', 'cinesrc'], ['videasy', 'Quasar', 'videasy'],
+                 ['2embed', 'Vega', '2embed'], ['superembed', 'Lyra', 'superembed'], ['vidsrcmov', 'Titan', 'vidsrc.mov'],
+                 ['nontongo', 'Draco', 'nontongo'], ['rive', 'Cygnus', 'rive'], ['vidsrcsu', 'Atlas', 'vidsrc.su'], ['moviesapi', 'Nova', 'moviesapi.club'],
                  ['vidlink', 'Comet', 'vidlink · optional, may not work everywhere']];
-  var MOVIE_SOURCES = [['auto', 'Auto (best)', 'public domain, else Nebula']].concat(SERVERS, [['archive', 'Public domain', 'our own player']]);
+  var MOVIE_SOURCES = [['auto', 'Auto (best)', 'compatible sources first']].concat(SERVERS, [['archive', 'Public domain', 'our own player']]);
+  var savedMovieSource = store.get(playbackKey('ea_msrc'), 'auto');
+  if (savedMovieSource === 'custom' || savedMovieSource === 'addon' || MOVIE_SOURCES.some(function (row) { return row[0] === savedMovieSource; })) state.mvia = savedMovieSource;
   var SERVER_NAME = {}; SERVERS.forEach(function (o) { SERVER_NAME[o[0]] = o[1]; });
   function srvName(realName) { var n = SERVER_NAME[embedKey(realName).replace(/[^a-z0-9]/g, '')]; return n || realName; }          // "CineSrc" -> "Nebula" (names of a custom player stay as they are)
   var MOVIE_QUALITIES = [['auto', 'Auto (default)', 'best available'], ['2160', '4K (2160p)', ''], ['1440', '1440p', ''], ['1080', '1080p', ''], ['720', '720p', ''], ['480', '480p', '']];
@@ -2865,7 +2899,8 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     $('player').className = ''; $('player').setAttribute('data-kind', movie ? a.kind : 'anime');
     $('skipBtn').className = 'skipbtn hidden';
     if ($('pSub')) $('pSub').textContent = '';
-    $('pTitle').textContent = a.kind === 'movie' ? a.title : isTv(a) ? a.title + ' — ' + epLabel(a, ep) : a.title + ' — Episode ' + ep;
+    $('pTitle').textContent = a.kind === 'movie' ? tname(a) : isTv(a) ? tname(a) + ' — ' + epLabel(a, ep) : a.title + ' — Episode ' + ep;
+    $('pTitle').dir = 'auto';
     if (!movie && !keepVia && a.status === 'RELEASING') {
       primeAnimeEpisodes(a);
       if (!a.next && !a.airedEpisodes) hydrateEpisodeGuide(a);
@@ -5023,6 +5058,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       return;
     }
     if (e.__browseGenre) { showBrowseGenre(e); return; }
+    if (e.__arabicMore) { moreArabic(e.__arabicMore, 0); return; }
     if (e.id === 'genreBack') { closeBrowseGenre(); return; }
     if (e.id === 'genreRetry') { renderBrowse(true); return; }
     if (e.__tab) { showTab(e.__tab, true); return; }

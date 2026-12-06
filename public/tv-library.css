@@ -6,11 +6,12 @@
 .cinema-tv #browseSections #browseMore .browse-item { display: inline-flex; align-items: center; }
 .cinema-tv #browseSections .browse-tools .focused { outline-color: #ff8b37; }
 .browse-arabic-shelves { padding: .7rem 0 1rem; }
-.browse-arabic-heading { margin: .7rem 0 .25rem; color: #ffad74; font-size: 1.35rem; }
+.browse-arabic-heading { margin: .7rem 0 .25rem; color: #ffad74; font-size: 1.35rem; text-align: left; }
 .cinema-tv #genrePanel .browse-arabic-row { padding-top: .45rem; padding-bottom: .8rem; }
-.title-secondary { color: #bdb8b2; font-size: .88em; font-weight: 500; line-height: 1.25; }
-.cinema-tv .card .ct.title-secondary { color: #aaa6a2; font-size: .77rem; margin-top: .15rem; }
-#heroTitleEn, #dTitleEn { margin: .25rem 0 .4rem; }
+.cinema-tv .browse-arabic-more { margin: 0 0 .8rem; }
+.cinema-tv .browse-arabic-more[hidden] { display: none; }
+/* Right-to-left text order, but a consistent left-edge anchor for all TV titles. */
+.cinema-tv #heroTitle, .cinema-tv #dTitle, .cinema-tv #pTitle, .cinema-tv .card .ct { text-align: left; }
 @media (max-width: 800px) {
   .cinema-tv #browseSections .browse-collections .browse-buttons { flex-wrap: wrap; }
   .cinema-tv #browseSections .browse-buttons .collection-tile { flex: 1 0 42%; margin-bottom: .7rem; height: 10rem; }
