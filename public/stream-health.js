@@ -13,13 +13,14 @@
       return /https?:\/\/(?:[\w-]+\.)*elfhosted\.com\/assets\/public-rate-limit-exceeded\.mp4(?:\b|$)/i.test(url);
     });
   }
-  function orderedEmbeds(list, preferNoAds, hasAds) {
+  function orderedEmbeds(list, preferNoAds, hasAds, lead) {
     return (list || []).map(function (entry, index) { return { entry: entry, index: index }; }).filter(function (row) {
       return row.entry && (!row.entry.health || row.entry.health.state !== 'dead');
     }).sort(function (x, y) {
       var a = x.entry, b = y.entry;
       if (preferNoAds && !!hasAds(a.key) !== !!hasAds(b.key)) return +!!hasAds(a.key) - +!!hasAds(b.key);
       if (!!a.clickToPlay !== !!b.clickToPlay) return +!!b.clickToPlay - +!!a.clickToPlay;
+      if (lead && (a.key === lead) !== (b.key === lead)) return a.key === lead ? -1 : 1;   // a slow probe does not demote the lead server
       return +(!!(b.health && b.health.state === 'reachable')) - +(!!(a.health && a.health.state === 'reachable')) || x.index - y.index;
     }).map(function (row) { return row.entry; });
   }

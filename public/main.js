@@ -2243,7 +2243,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   }
   function embedOrder(list) {
     if (state.mvia !== 'auto' && state.mvia !== 'custom') return list;
-    return PopcornStreamHealth.orderedEmbeds(list, store.get('ea_noads', false) === true, hasAds);
+    return PopcornStreamHealth.orderedEmbeds(list, store.get('ea_noads', false) === true, hasAds, 'bingeapi');
   }
   // Remember the server that actually played each title, so its next episode starts there instead of retrying failed servers.
   function titleServers() { var v = store.get('ea_title_srv', null); return v && typeof v === 'object' ? v : {}; }

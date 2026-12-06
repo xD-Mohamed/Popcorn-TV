@@ -10,6 +10,13 @@ test('only proven dead embeds are excluded from automatic playback', () => {
   assert.deepEqual(orderedEmbeds(rows, true, k => k.startsWith('ok')).map(r => r.key), ['blocked','ok','ok2']);
 });
 
+test('the lead server is not demoted for an inconclusive probe, but an exact click-to-play title still wins', () => {
+  const rows = [{ key: 'cinesrc', health: { state: 'reachable' } }, { key: 'bingeapi', health: { state: 'unknown' } },
+    { key: 'akwam', clickToPlay: true, health: { state: 'unknown' } }, { key: 'gone', health: { state: 'dead' } }];
+  assert.deepEqual(orderedEmbeds(rows, false, () => false, 'bingeapi').map(r => r.key), ['akwam', 'bingeapi', 'cinesrc']);
+  assert.deepEqual(orderedEmbeds(rows.slice(0, 2), false, () => false).map(r => r.key), ['cinesrc', 'bingeapi']);
+});
+
 test('BingeAPI exhausts its own servers before outer fallback; events from other sites are ignored', () => {
   const from = 'https://bingeapi.st';
   const event = (event, info) => ({ source: 'bingeapi_player', event, info });
