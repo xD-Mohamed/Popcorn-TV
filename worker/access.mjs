@@ -20,12 +20,15 @@ export async function publicAniCallback(request, env) {
 
 // The Samsung client can only append paths to its configured base, not send a login header for media.
 // A private URL is a bearer credential: protect every path and never enable invocation logging for it.
+// POPCORN_PUBLIC_KEY is optional: it opens the same app for the published release and can be rotated alone.
+const validKey = key => typeof key === 'string' && /^[a-f0-9]{24}$/.test(key);
+const matches = (candidate, key) => validKey(key) && timingSafeEqual(Buffer.from(candidate), Buffer.from(key));
 export async function privateFetch(request, env, next) {
   const url = new URL(request.url);
   const scope = ACCESS_PATH.exec(url.pathname);
-  const key = env.POPCORN_STAGE_KEY;
-  if (!scope || typeof key !== 'string' || !/^[a-f0-9]{24}$/.test(key) ||
-      !timingSafeEqual(Buffer.from(scope[1]), Buffer.from(key))) return reply('Not found', 404);
+  if (!scope) return reply('Not found', 404);
+  const owner = matches(scope[1], env.POPCORN_STAGE_KEY), release = matches(scope[1], env.POPCORN_PUBLIC_KEY);
+  if (!owner && !release) return reply('Not found', 404);
 
   const prefix = scope[0];
   if (url.pathname === prefix) {

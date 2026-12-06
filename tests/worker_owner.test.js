@@ -30,6 +30,20 @@ test('private route fails closed without its secret, with no request-count limit
   assert.doesNotMatch(read('wrangler.jsonc') + read('worker/access.mjs'), /ratelimits|POPCORN_LIMIT|Too many requests/);
 });
 
+test('a separate public release key opens the same app and can be revoked on its own', async () => {
+  const publicKey = randomBytes(12).toString('hex'), open = { ...env, POPCORN_PUBLIC_KEY: publicKey };
+  const res = await privateFetch('/s/' + publicKey + '/api?action=tv_meta', open, (request, base) => {
+    assert.equal(request.url, host + '/api?action=tv_meta');
+    assert.equal(base, host + '/s/' + publicKey);
+    return new Response('ok');
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await privateFetch(prefix + '/api', open)).status, 200, 'the owner key keeps working');
+  assert.equal((await privateFetch('/s/' + publicKey + '/api', env, () => assert.fail('revoked key dispatched'))).status, 404);
+  assert.equal((await privateFetch('/s/' + publicKey + '/api', { ...open, POPCORN_PUBLIC_KEY: 'short' }, () => assert.fail('invalid key dispatched'))).status, 404);
+  assert.match(read('worker/index.js'), /POPCORN_PUBLIC_KEY/, 'the public key stays out of process.env');
+});
+
 test('scoped dispatch preserves the query and original base for HLS and pairing URLs', async () => {
   const res = await privateFetch(prefix + '/api?action=proxy', env, (request, base) => {
     assert.equal(request.url, host + '/api?action=proxy');

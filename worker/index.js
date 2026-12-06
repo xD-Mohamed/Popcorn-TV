@@ -25,7 +25,7 @@ globalThis.fetch = function (input, init) {
 function syncEnv(env) {
   globalThis.__ENV = env;
   try {                                                  // make string vars / secrets visible as process.env.X
-    for (const k of Object.keys(env)) if (k !== 'POPCORN_STAGE_KEY' && typeof env[k] === 'string') process.env[k] = env[k];
+    for (const k of Object.keys(env)) if (k !== 'POPCORN_STAGE_KEY' && k !== 'POPCORN_PUBLIC_KEY' && typeof env[k] === 'string') process.env[k] = env[k];
   } catch (e) { /* ignore */ }
 }
 

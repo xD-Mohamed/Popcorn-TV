@@ -22,6 +22,6 @@ From the repository root, run `node --test tests/*.test.js`, `python -X utf8 too
 
 ## Hosting
 
-See [Cloudflare hosting](docs/HOSTING.md) for the private Worker deployment, provider setup, and building a widget preconfigured for your own server. The public widget does not include a private server address: enter your backend under **Settings → Stream server**.
+See [Cloudflare hosting](docs/HOSTING.md) for the private Worker deployment, provider setup, and building a widget preconfigured for your own server. The widget attached to GitHub releases connects to the Popcorn server automatically; **Settings → Stream server** can point it at another backend.
 
 Based on [AniUltimatium](https://github.com/AdvaithAvinash/AniUltimatium). [MIT licence](LICENSE) · [Third-party credits](NOTICE.md)
