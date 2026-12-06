@@ -10,6 +10,10 @@
 .cinema-tv #genrePanel .browse-arabic-row { padding-top: .45rem; padding-bottom: .8rem; }
 .cinema-tv .browse-arabic-more { margin: 0 0 .8rem; }
 .cinema-tv .browse-arabic-more[hidden] { display: none; }
+/* Reuse the Home hero full bleed, without the Browse heading and background. */
+#viewBrowse[data-arabic-featured] > .pagehead,
+#viewBrowse[data-arabic-featured] > .library-wash,
+#arabicSpotlight #heroCount { display: none; }
 /* Right-to-left text order, but a consistent left-edge anchor for all TV titles. */
 .cinema-tv #heroTitle, .cinema-tv #dTitle, .cinema-tv #pTitle, .cinema-tv .card .ct { text-align: left; }
 @media (max-width: 800px) {

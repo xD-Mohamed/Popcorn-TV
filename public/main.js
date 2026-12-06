@@ -868,6 +868,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     return browseGroups.some(function (group) { return group[1].some(function (item) { return item[0] === tab; }); });
   }
   var genreVisit = 0, openGenre = '', genreButton = null;
+  var homeHeroBeforeArabic = null;
   function popularArtworkChoices(place, mode) {
     var choices = [], seen = Object.create(null), last = (store.get('ea_last_art', {}) || {})[place];
     catalogues.forEach(function (c) {
@@ -912,10 +913,55 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     next();
   }
   function closeBrowseGenre() {
+    unmountArabicSpotlight();
     openGenre = '';
     $('genrePanel').className = 'hidden'; $('genrePanel').innerHTML = '';
     $('browseSections').className = ''; $('viewBrowse').querySelector('h2').textContent = 'Browse';
     if (genreButton && document.body.contains(genreButton)) setFocus(genreButton);
+  }
+  function unmountArabicSpotlight() {
+    var box = $('arabicSpotlight'); if (!box) return;
+    if (homeHeroBeforeArabic) {
+      // Move the single shared hero back when leaving Arabic Browse.
+      resetSpotlight(); clearInterval(state.heroTimer);
+      $('viewHome').insertBefore($('hero'), $('homeMsg'));
+      $('hero').style.visibility = homeHeroBeforeArabic.visibility;
+      state.hero = homeHeroBeforeArabic.list; state.heroIdx = homeHeroBeforeArabic.index;
+      homeHeroBeforeArabic = null;
+    }
+    $('viewBrowse').removeAttribute('data-arabic-featured');
+    box.parentNode.removeChild(box);
+  }
+  function refreshArabicSpotlight() {
+    var box = $('arabicSpotlight'); if (!box || state.tab !== 'browse') return;
+    function picks(kind) {
+      var deck = $('arabic-' + kind), wide = [], posters = [];
+      if (!deck) return [];
+      for (var i = 0; i < deck.children.length && wide.length < 3; i++) {
+        var a = deck.children[i].__anime;
+        if (!a || a.metadataOnly) continue;
+        if (a.banner) wide.push(a); else if (a.cover && posters.length < 3) posters.push(a);
+      }
+      return wide.concat(posters).slice(0, 3);
+    }
+    var films = picks('movie'), series = picks('tv'), list = [];
+    var current = homeHeroBeforeArabic && state.hero[state.heroIdx];
+    if (current) {
+      var group = current.kind === 'tv' ? series : films;
+      if (group.indexOf(current) < 0) group[Math.min(group.length, 2)] = current;
+    }
+    for (var i = 0; i < 3; i++) { if (films[i]) list.push(films[i]); if (series[i]) list.push(series[i]); }
+    if (!list.length) return;
+    if (!homeHeroBeforeArabic) {
+      var hero = $('hero');
+      homeHeroBeforeArabic = { list: state.hero, index: state.heroIdx, visibility: hero.style.visibility };
+      box.appendChild(hero); box.hidden = false; hero.style.visibility = '';
+      $('viewBrowse').setAttribute('data-arabic-featured', '');
+      setHeroList(list);
+    } else if (list.length !== state.hero.length || list.some(function (a, i) { return a !== state.hero[i]; })) {
+      state.hero = list;
+      paintHeroDots(list); showHero(Math.max(0, list.indexOf(current)), true); syncSpotlight();
+    }
   }
   function arabicDeck(grid, kind) {
     var section = el('section', 'browse-arabic-shelf');
@@ -949,6 +995,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     api({ action: 'egypt_catalogue', type: deck.__kind === 'tv' ? 'series' : 'movie', page: page }).then(function (d) {
       if (!current()) return;
       var first = addArabicCards(deck, Array.isArray(d.items) ? d.items : []);
+      if (first) refreshArabicSpotlight();
       deck.__next = d.next === page + 1 && d.next <= 9 ? d.next : null;
       ready(deck.__label); button.hidden = deck.__next === null;
       if (!auto && state.view === 'browse' && state.focusEl === button && (first || button.hidden)) setFocus(first || deck.lastElementChild || $('genreBack'));
@@ -966,6 +1013,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
         var deck = $('arabic-' + kind) || arabicDeck(grid, kind);
         addArabicCards(deck, items);
       });
+      refreshArabicSpotlight();
       return;
     }
     var matching = entries.filter(function (e) { return e.genres.indexOf(genreKey(openGenre)) >= 0; });
@@ -975,18 +1023,25 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     });
   }
   function showBrowseGenre(button) {
+    unmountArabicSpotlight();
     genreButton = button; openGenre = button.__browseGenre;
     var arabic = openGenre === 'Arabic', box = $('genrePanel'), grid = el('div', arabic ? 'browse-arabic-shelves' : 'cards');
     $('browseSections').className = 'hidden'; $('viewBrowse').querySelector('h2').textContent = arabic ? 'عربي' : openGenre;
+    if (arabic) $('viewBrowse').scrollTop = 0;
     box.className = ''; box.innerHTML = '';
     var back = el('button', 'browse-item focusable', ic('left') + 'Back to Browse'); back.id = 'genreBack'; box.appendChild(back);
     if (arabic) { var waiting = el('p', 'msg', 'جاري تحميل الأفلام والمسلسلات المصرية…'); waiting.id = 'arabicWaiting'; box.appendChild(waiting); }
+    if (arabic) {
+      var spot = el('section'); spot.id = 'arabicSpotlight'; spot.hidden = true; spot.setAttribute('aria-label', 'مختارات مصرية');
+      var view = $('viewBrowse'); view.insertBefore(spot, view.querySelector('.pagehead'));
+    }
     grid.id = 'genreGrid'; grid.__shown = Object.create(null); box.appendChild(grid);
     fillGenreGrid(catalogueTitles());
-    setFocus(grid.querySelector('.focusable') || back);
+    setFocus(arabic ? back : (grid.querySelector('.focusable') || back), arabic);
     if (arabic) ['movie', 'tv'].forEach(function (kind) { moreArabic($('arabic-' + kind), 2); });
   }
   function renderBrowse(focusContent) {
+    unmountArabicSpotlight();
     var box = $('browseSections'), panel = $('genrePanel'), visit = ++genreVisit;
     if ($('browseWash')) $('browseWash').__artReady = false;
     if (!panel) { panel = el('div'); panel.id = 'genrePanel'; box.parentNode.appendChild(panel); }
@@ -1339,12 +1394,15 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     if (!spotVisible(s)) { clearTimeout(s.timer); s.timer = 0; s.due = false; stopSpotPreview(s, 'hero-hidden'); return; }
     var list = state.hero, current = list[state.heroIdx]; if (!current) return;
     if (s.frontJob && !s.frontJob.painted && s.frontJob.record.best) displaySpotArt(s, s.frontJob);
-    syncSpotPreview(s, current);
+    if (s.tab !== 'browse') syncSpotPreview(s, current);
     if (!s.firstShown) {
       if (!s.first) s.first = spotImage(s, current);
       if (s.first.done) { displaySpotArt(s, s.first); s.firstShown = true; s.first = null; }
     }
-    if (list.length < 2) { clearTimeout(s.timer); s.timer = 0; s.due = false; return; }
+    if (list.length < 2 || (s.tab === 'browse' && (LITE || $('hero').contains(state.focusEl) || store.get('ea_hero', true) === false ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)))) {
+      clearTimeout(s.timer); s.timer = 0; s.due = false; return;
+    }
     var index = (state.heroIdx + 1) % list.length;
     if (index === 0 && s.refresh && !s.upcoming) s.upcoming = s.refresh();
     var nextTitle = index === 0 && s.upcoming && s.upcoming.length ? s.upcoming[0] : list[index];
@@ -1377,6 +1435,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       var spotObserver = new IntersectionObserver(spotViewportChanged, { root: $('viewHome'), threshold: [0, .28] });
       spotObserver.observe($('hero'));
     } else $('viewHome').addEventListener('scroll', spotViewportChanged);
+    $('viewBrowse').addEventListener('scroll', spotViewportChanged);
     $('viewHome').addEventListener('scroll', function () {
       var s = spotlight; if (!s) return;
       var atTop = this.scrollTop < 24;
@@ -1394,11 +1453,14 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     document.addEventListener('focusout', spotViewportChanged);
     document.addEventListener('visibilitychange', syncSpotlight);
   }
+  function paintHeroDots(list) {
+    var dots = $('heroDots'); dots.innerHTML = '';
+    list.forEach(function () { dots.appendChild(el('i')); });
+  }
   function setHeroList(list) {
     resetSpotlight();
     state.hero = list; state.heroIdx = 0;
-    var dots = $('heroDots'); dots.innerHTML = '';
-    list.forEach(function () { dots.appendChild(el('i')); });
+    paintHeroDots(list);
     if (!ED_LITE && $('heroBgAlt') && list.length) {
       var starts = store.get('ea_spotlight_starts', {}) || {};
       starts[state.tab] = lastSpotTitle[state.tab] = spotName(list[0]); store.set('ea_spotlight_starts', starts);
@@ -1444,7 +1506,8 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       }
       $('heroLogo').className = 'hidden'; $('heroTitle').style.visibility = '';
       if ((UI_MODERN || UI_CINE) && isVid(a) && !a.titleAr) extraFor(a).then(function (x) { if (!x || !x.logo || state.hero[state.heroIdx] !== a) return; var lg = $('heroLogo'); lg.onload = function () { if (state.hero[state.heroIdx] === a) { lg.className = ''; $('heroTitle').style.visibility = 'hidden'; } }; lg.src = x.logo; });
-      $('heroDesc').textContent = cleanSynopsis(a.description);
+      var synopsis = cleanSynopsis(a.description);
+      $('heroDesc').textContent = state.tab !== 'browse' || /[\u0600-\u06ff]/.test(synopsis) ? synopsis : '';
       var p = progOf(a);
       $('heroPlay').innerHTML = ic('play') + (isTv(a) ? (p ? 'Continue ' + epLabel(a, p.ep) : 'Play S1 E1') : movie ? (p ? 'Resume' : 'Play Movie') : (p ? 'Continue EP ' + p.ep : 'Play EP 1'));
       $('heroInfo').innerHTML = ic('info') + ((UI_CINE || ED_LITE) ? 'View details' : 'Details');
@@ -1476,6 +1539,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
   function showTab(t, focusContent) {
     stopTitlePreview('page changed');
     var prev = state.tab;
+    if (prev === 'browse' && t !== prev) unmountArabicSpotlight();
     if (window.TVDrawer) TVDrawer.close(false);
     if (prev !== t) resetSpotlight();
     if (t === 'settings' && prev !== t && $('settingsScene')) {
@@ -2943,6 +3007,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
         var elist = embedOrder(d.embeds);
         if (state.mvia === 'custom') elist = customEmbeds(d, a, ep).concat(elist);
         else if (state.mvia === 'auto') elist = elist.concat(customEmbeds(d, a, ep));
+        elist = PopcornStreamHealth.distinctEmbeds(elist);
         if (!elist.length) { showPlayFail('no available embed for this title', startAt); return; }
         state.embeds = elist; state.embedIdx = 0;
         if (OLD_ENGINE && !state.oldTry) { showOldEng(false); return; }          // this TV cannot run the hosted players: say so instead of hanging on "fetching media"
@@ -3885,7 +3950,7 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
     ['ea_audio', 'Default audio (anime)', 'sub', [['sub', 'Japanese (sub)'], ['dub', 'English (dub)']], function (v) { state.audioPref = v; }],
     ['ea_q', 'Default quality (anime)', 'auto', QOPTS],
     ['ea_mq', 'Default quality (movies and TV)', 'auto', [['auto', 'Auto'], ['2160', '4K'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']], function (v) { state.mq = v; }],
-    ['ea_hero', 'Rotate the home banner', true, [[true, 'On'], [false, 'Off']]],
+    ['ea_hero', 'Rotate featured banners', true, [[true, 'On'], [false, 'Off']]],
     ['ea_adwarn', 'Show an “Ads” tag on sources with popups', true, [[true, 'Show'], [false, 'Hide']]],
     ['ea_noads', 'Movies and TV: try ad-free sources first', false, [[false, 'Off'], [true, 'On']]]
   ];
@@ -5067,9 +5132,20 @@ const POPCORN_API_URL = ""; // Set in private Samsung builds by tools/build_wgt.
       setFocus($('searchGrid').firstChild || $('searchInput'));
       fetchSearchCatalogs(searchSession, searchSession.failed.splice(0)); return;
     }
-    if (e.id === 'heroPlay') { var h = state.hero[state.heroIdx]; if (h) { state.returnFocus = e; var p = progOf(h); state.anime = h;
-      if (isTv(h) && !p) { loadTvMeta(h).then(function () { play(h, tvFirst(h)); }, function () { play(h, 1001); }); return; }
-      play(h, h.kind === 'movie' ? 1 : (p ? p.ep : 1)); } return; }
+    if (e.id === 'heroPlay') {
+      var h = state.hero[state.heroIdx]; if (!h) return;
+      state.returnFocus = e; var p = progOf(h); state.anime = h;
+      if (isTv(h) && !p) {
+        var mount = homeHeroBeforeArabic, token = state.token;
+        var startEpisode = function (ep) {
+          if (mount && (homeHeroBeforeArabic !== mount || state.view !== 'browse' || state.token !== token)) return;
+          play(h, ep);
+        };
+        loadTvMeta(h).then(function () { startEpisode(tvFirst(h)); }, function () { startEpisode(1001); });
+        return;
+      }
+      play(h, h.kind === 'movie' ? 1 : (p ? p.ep : 1)); return;
+    }
     if (e.id === 'heroInfo') { var h2 = state.hero[state.heroIdx]; if (h2) openDetail(h2); return; }
     if (e.id === 'setSave') { store.set('ea_popcorn_server', $('serverInput').value.trim()); $('setUsing').textContent = streamServerStatus(); toast('Saved'); state.cache = {}; loadHome(true); return; }
     if (e.id === 'setReset') { store.set('ea_popcorn_server', ''); $('serverInput').value = ''; $('setUsing').textContent = streamServerStatus(); toast('Reset to default'); state.cache = {}; loadHome(true); return; }

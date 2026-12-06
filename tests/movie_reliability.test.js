@@ -15,8 +15,7 @@ test('hosted sources use brief, scoped HTTP evidence without claiming playback o
     if (url.hostname.endsWith('.strem.io')) return meta();
     assert.equal(o.redirect, 'manual');
     if (url.hostname === 'cinesrc.st') return url.searchParams.get('e') === '1' ? new Response(null, { status: 410 }) : html();
-    if (url.hostname === 'player.videasy.to') return new Response(null, { status: 302, headers: { location: 'https://cdn.example/frame' } });
-    if (url.hostname === 'cdn.example') return html();
+    if (url.hostname === 'player.videasy.to') return url.pathname === '/frame' ? html() : new Response(null, { status: 302, headers: { location: '/frame' } });
     if (url.hostname === 'www.2embed.cc') return new Response(null, { status: 403 });
     throw new Error('extra probe');
   };
@@ -28,10 +27,10 @@ test('hosted sources use brief, scoped HTTP evidence without claiming playback o
   assert.match(by.videasy.url, /^https:\/\/player\.videasy\.to\/tv\/297621\/1\/1\?/);
   assert.equal(by['2embed'].health.state, 'unknown');
   assert.equal(by['2embed'].health.reason, 'http-403');
-  assert.equal(by.superembed.health.state, 'unknown');
-  assert.equal(by.superembed.health.reason, 'unprobed');
+  assert.equal(by.vidsrcmov.health.state, 'unknown');
+  assert.equal(by.vidsrcmov.health.reason, 'unprobed');
 
-  assert.equal(calls.filter(u => !u.includes('strem.io')).length, 4);
+  assert.equal(calls.filter(u => !u.includes('strem.io')).length, 5);
   calls.length = 0;
   await assert.rejects(sources({ ...series, via: 'cinesrc', t: 71 }), { status: 422 });
   assert.equal(calls.filter(u => !u.includes('strem.io')).length, 0, 'completed evidence was cached across resume points');
@@ -58,6 +57,22 @@ test('embed refusals and verification pages are filtered, unlike a plain 403', a
   }
   const [{ health }] = await annotate(list(3), { via: 'fixture', check: true, signal: null });
   assert.deepEqual([health.state, health.reason], ['unknown', 'http-403']);
+});
+
+test('public redirects outside the registered player are skipped before opening or contacting them', async t => {
+  const seen = [];
+  t.mock.method(globalThis, 'fetch', async u => {
+    const url = new URL(u); seen.push(url.origin);
+    if (url.hostname.endsWith('.strem.io')) return meta();
+    if (url.hostname === 'multiembed.mov') return new Response(null, { status: 302, headers: { location: 'https://streamingnow.mov/player' } });
+    if (url.hostname === 'player.videasy.to') return new Response(null, { status: 302, headers: { location: 'https://unrelated.example/verification' } });
+    return html();
+  });
+  const data = await sources({ ...series, e: 11 });
+  assert.ok(!data.embeds.some(e => e.key === 'videasy'));
+  assert.ok(!seen.includes('https://unrelated.example'));
+  assert.ok(seen.includes('https://streamingnow.mov'));
+  assert.equal(data.embeds.find(e => e.key === 'superembed')?.health.state, 'reachable');
 });
 
 test('a stalled iframe probe is aborted and is not a dead player', async t => {

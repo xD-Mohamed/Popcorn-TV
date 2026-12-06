@@ -38,5 +38,16 @@
       seen[x] = true; return true;
     }).slice(0, 6);
   }
-  return { providerNotice: providerNotice, orderedEmbeds: orderedEmbeds, bingeEvent: bingeEvent, customTemplates: customTemplates };
+  function distinctEmbeds(list) {
+    var seen = Object.create(null);
+    return list.filter(function (e) {
+      if (!e || typeof e.url !== 'string') return false;
+      var id;
+      try { id = new URL(e.url).href; } catch (err) { return false; }
+      if (seen[id]) return false;
+      seen[id] = true;
+      return true;
+    });
+  }
+  return { providerNotice: providerNotice, orderedEmbeds: orderedEmbeds, bingeEvent: bingeEvent, customTemplates: customTemplates, distinctEmbeds: distinctEmbeds };
 }));

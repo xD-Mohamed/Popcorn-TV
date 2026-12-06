@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { orderedEmbeds, bingeEvent, customTemplates } = require('../public/stream-health');
+const { orderedEmbeds, bingeEvent, customTemplates, distinctEmbeds } = require('../public/stream-health');
 
 test('only proven dead embeds are excluded from automatic playback', () => {
   const rows = [{ key: 'blocked', health: { state: 'unknown' } },{ key:'gone', health:{ state:'dead' } },
@@ -22,4 +22,11 @@ test('BingeAPI exhausts its own servers before outer fallback; events from other
 test('custom failover accepts distinct HTTPS templates only', () => {
   const x = 'https://one.example/{imdb}/{s}/{e}', y = 'https://two.example/{tmdb}/{s}/{e}';
   assert.deepEqual(customTemplates([x, x, 'http://plain.example/{id}', 'https://bad.example/title', y].join(' | ')), [x, y]);
+});
+
+test('Auto tries each embed address only once without collapsing different playback arguments', () => {
+  const a = { key: 'cinesrc', url: 'https://player.example/watch?episode=1' };
+  const clone = { key: 'custom', url: 'https://player.example:443/watch?episode=1' };
+  const b = { key: 'custom', url: 'https://player.example/watch?episode=2' };
+  assert.deepEqual(distinctEmbeds([a, clone, b, null, {}]), [a, b]);
 });
