@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/popcorn-wordmark.png" width="440" alt="Popcorn">
+<img src="public/popcorn-banner.webp" width="720" alt="Popcorn">
 
 <h3>Anime, movies, series and Egyptian favourites on your Samsung TV.</h3>
 
