@@ -1,13 +1,17 @@
 <div align="center">
 
-<img src="public/popcorn-banner.webp" width="720" alt="Popcorn">
+<img src="public/popcorn-banner.png" width="760" alt="Popcorn TV">
 
-<h3>Anime, movies, series and Egyptian favourites on your Samsung TV.</h3>
+<h3>Anime, movies, series, cartoons and Egyptian favourites on your Smart TV.</h3>
 
-<p>Built for the remote. Sign in with your phone. Pick up exactly where you left off.</p>
+<p>Built for the remote on <b>Samsung Tizen</b> &amp; <b>LG webOS</b>, plus <b>Web &amp; Mobile</b>. Sign in with your phone. Pick up exactly where you left off.</p>
 
 <p>
-  <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt"><img alt="Download Popcorn.wgt" src="https://img.shields.io/badge/Download-Popcorn.wgt-FF5A00?style=for-the-badge&logoColor=white"></a>
+  <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt"><img alt="Download Popcorn.wgt (Samsung)" src="https://img.shields.io/badge/Samsung_TV-Popcorn.wgt-FF5A00?style=for-the-badge&logo=samsung&logoColor=white"></a>
+  &nbsp;
+  <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk"><img alt="Download Popcorn-webOS.ipk (LG)" src="https://img.shields.io/badge/LG_webOS_TV-Popcorn--webOS.ipk-A50034?style=for-the-badge&logo=lg&logoColor=white"></a>
+  &nbsp;
+  <a href="https://popcorn-tv.app/"><img alt="Open Web App" src="https://img.shields.io/badge/Web_%26_Mobile-popcorn--tv.app-202126?style=for-the-badge"></a>
   &nbsp;
   <a href="https://t.me/tyttt"><img alt="Ask for access on Telegram" src="https://img.shields.io/badge/Ask_for_access-@TYTTT-26A5E4?style=for-the-badge&logo=telegram&logoColor=white"></a>
 </p>
@@ -15,6 +19,7 @@
 <p>
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xD-Mohamed/Popcorn-TV?style=flat-square&label=latest&color=FF5A00"></a>
   <img alt="Samsung Tizen TV" src="https://img.shields.io/badge/Samsung-Tizen_TV-1428A0?style=flat-square&logo=samsung&logoColor=white">
+  <img alt="LG webOS TV" src="https://img.shields.io/badge/LG-webOS_TV-A50034?style=flat-square&logo=lg&logoColor=white">
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/xD-Mohamed/Popcorn-TV/total?style=flat-square&color=2b2b2b"></a>
 </p>
 
@@ -24,20 +29,20 @@
 
 ## What you get
 
-|  |  |
+| | |
 | --- | --- |
 | **Anime** | Trending, seasonal and top-rated shelves, sub or dub, skip intro and recap, and the next episode ready before the credits end. |
-| **Movies and series** | Popular, new and top-rated rows, a full season and episode guide, and trailers on the details page. |
-| **Egyptian and Arabic** | Egyptian films and series with their Arabic titles, laid out right to left. |
-| **Live TV** | Add your own IPTV playlist from your phone, with a now/next guide and favourites. |
-| **Your account** | Continue Watching, My List and History follow you across devices. Sign in by scanning a QR code with your phone. |
-| **Automatic updates** | New versions arrive by themselves. Popcorn checks each update's signature before it runs. |
+| **Movies & series** | Popular, new and top-rated rows, a full season and episode guide, and verified artwork and trailers. |
+| **Egyptian & Arabic** | Egyptian films and series with their Arabic titles, laid out right to left. |
+| **Cartoons & dubs** | Dedicated animated movies and series rows with Arabic dubbing when available. |
+| **Your account & rooms** | Continue Watching, My List and History follow you across devices, with QR sign-in, Watch Rooms, and Discord Watching status. |
+| **Automatic updates** | New updates arrive automatically in the background and are verified by signature before they run. |
 
 ## Get access
 
 Popcorn is invite-only.
 
-1. Install the app (steps below) and open it.
+1. Install the app on your TV (steps below) or open [popcorn-tv.app](https://popcorn-tv.app/).
 2. Scan the QR code on the TV with your phone and create an account. You confirm your email with a 6-digit code.
 3. Send your 9-digit account ID to **[@TYTTT on Telegram](https://t.me/tyttt)**.
 4. As soon as you are approved, the TV opens by itself.
@@ -50,31 +55,122 @@ Popcorn is invite-only.
   <img src="public/screens/ask-for-access.jpg" width="230" alt="Asking for access on Telegram">
 </p>
 
-## Install on your Samsung TV
+---
+
+## AI Setup & Update Prompt (Copy & Paste)
+
+Not sure how to install or update on your TV? Copy the block below and paste it into any AI assistant (ChatGPT, Claude, Gemini, etc.). It will ask what TV you have and guide you step-by-step.
+
+```text
+You are helping me install or update the Popcorn TV app on my TV or device.
+
+Rules:
+- Reply in the same language I write in (Arabic, Egyptian Arabic, or English).
+- Keep instructions simple, clear, and beginner-friendly.
+- Give me ONE step at a time and wait for me to confirm before moving to the next step.
+- Do not ask me to paste passwords, tokens, keys, or private server URLs.
+
+First, ask me two short questions:
+1. What TV or device do you have?
+   - Samsung Smart TV (Tizen)
+   - LG Smart TV (webOS — e.g. QNED, OLED, NanoCell, UHD)
+   - Phone / Tablet / Computer (Web or PWA)
+2. Is this a first-time install or an update?
+
+Then follow the matching guide:
+
+---
+[A] If it is an UPDATE on Samsung TV or LG TV:
+1. Try the built-in automatic OTA update first (no PC needed):
+   - Close Popcorn completely (exit the app, not just Home button), open it again, wait ~10 seconds on Wi-Fi, close it once more, and reopen it.
+2. Only if a full package reinstall is needed:
+   - Samsung Tizen: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt and reinstall in place with the same author certificate and App ID `oXabc12345.EnglishAnime`.
+   - LG webOS: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk and reinstall in place with Developer Mode active (App ID `app.popcorntv.webos`).
+
+---
+[B] If it is a FIRST-TIME INSTALL on Samsung Smart TV (Tizen):
+1. Make sure the TV and computer are on the same Wi-Fi / home network.
+2. On the TV, enable Developer Mode:
+   - Open the `Apps` screen on the Samsung TV.
+   - Using the remote (or on-screen number pad), press `1`, `2`, `3`, `4`, `5` quickly.
+   - Turn `Developer Mode` ON.
+   - Enter the computer's local IP address (e.g. `192.168.1.x`). Help me find it (`ipconfig` on Windows -> IPv4 Address, or `ifconfig` / Network Settings on macOS/Linux).
+   - Fully reboot the TV (hold the Power button on the remote until the TV turns off and shows the Samsung logo).
+3. Download `Popcorn.wgt`: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt
+4. Install `Popcorn.wgt` from the computer:
+   - Easiest method: Apps2Samsung (https://github.com/Apps2Samsung/Apps2Samsung/wiki/) -> connect to the TV IP -> select `Popcorn.wgt` -> install.
+   - Alternative (advanced): Tizen Studio with a Samsung certificate profile that includes the TV's DUID, using App ID `oXabc12345.EnglishAnime`.
+5. Open Popcorn on the TV, scan the QR code with a phone to sign in, and pick a profile. The computer can now be turned off.
+
+---
+[C] If it is a FIRST-TIME INSTALL on LG Smart TV (webOS — QNED / OLED / NanoCell / UHD):
+1. On the LG TV, open LG Content Store / Apps, search for `Developer Mode`, and install it.
+2. Create a free LG Developer account at https://webostv.developer.lge.com/ (if I don't have one), then sign in inside the `Developer Mode` app on the TV.
+3. Turn `Dev Mode Status` ON. Let the TV restart.
+4. After restart, reopen `Developer Mode` on the TV and turn `Key Server` ON. Write down the `IP Address` and `Passphrase` shown on screen.
+5. Make sure the computer (Windows/macOS/Linux) is on the same Wi-Fi as the TV.
+   - Download `Popcorn-webOS.ipk`: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk
+   - Install webOS Dev Manager: https://github.com/webosbrew/dev-manager-desktop/releases
+6. Open webOS Dev Manager:
+   - Click `Add Device` -> choose `Developer Mode`.
+   - Enter the TV's `IP Address` and `Passphrase` and connect.
+   - Click `Install` (or `Install from file`) and select `Popcorn-webOS.ipk`.
+7. Open Popcorn from the LG Home launcher, scan the QR code with a phone to sign in, and pick a profile. The computer can now be turned off.
+8. Remind me about LG Developer Mode session expiry: open `Developer Mode` on the TV before the timer hits zero and click `Extend` (or enable Auto Renew in webOS Dev Manager) so LG doesn't remove sideloaded apps.
+
+---
+[D] If it is Phone / Tablet / Computer (Web or PWA):
+1. Open https://popcorn-tv.app/ in the browser and sign in.
+2. To install as an app:
+   - Chrome / Edge / Android: tap `Install app` when prompted (or browser menu -> Install app / Add to Home screen).
+   - iPhone / iPad (Safari): tap `Share` -> `Add to Home Screen`.
+
+---
+Troubleshooting (use only if a step fails):
+- Can't connect to TV: verify both devices are on the same Wi-Fi (not a guest network, and AP/client isolation is off on the router).
+- Samsung TV not found: confirm the PC's exact IPv4 address was entered in Developer Mode, restart the TV completely (hold Power), and check firewall allows port `26101`.
+- Samsung certificate/ID error on update: use the same author certificate and App ID `oXabc12345.EnglishAnime` to keep saved data.
+- LG TV connection refused: verify `Key Server` is ON inside Developer Mode, re-check IP + Passphrase, and check firewall allows port `9922`.
+- LG app disappeared: Developer Mode timer expired; re-enable Developer Mode, reinstall `Popcorn-webOS.ipk`, and click `Extend` / enable Auto Renew.
+
+Start now by asking me the two questions.
+```
+
+---
+
+## Install on your Samsung TV (Tizen)
 
 1. **[Download Popcorn.wgt](https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt)** from the latest release.
-2. **Turn on Developer Mode** on the TV and enter the IP address of the computer you install from, then restart the TV. ([Samsung guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html))
+2. **Turn on Developer Mode** on the TV (in `Apps`, press `12345`), enter the IP address of the computer you install from, and fully restart the TV. ([Samsung guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html))
 3. **Install it** with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/wiki/), or sign the widget in Tizen Studio with a Samsung certificate that includes your TV and install it from there. ([Certificates](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html) · [CLI guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html))
 
 After that, your computer can stay off: the TV talks to Popcorn over the internet.
 
 <details>
-<summary><b>Updating from an older version</b></summary>
+<summary><b>Updating from an older version (Samsung)</b></summary>
 
 <br>
 
-Install the new WGT over the old one with the same certificate. Popcorn keeps the application ID `oXabc12345.EnglishAnime`, so your lists and progress stay. Versions older than 2.23.0 no longer connect: install this one, then sign in.
+Most updates arrive automatically (close Popcorn completely and reopen it twice). For a full package update, install the new `Popcorn.wgt` over the old one with the same author certificate. Popcorn keeps the application ID `oXabc12345.EnglishAnime`, so your lists and progress stay.
 
 </details>
+
+## Install on your LG TV (webOS — QNED / OLED / NanoCell / UHD)
+
+1. **[Download Popcorn-webOS.ipk](https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk)** from the latest release.
+2. On the LG TV, install **Developer Mode** from **LG Content Store / Apps**, sign in with a free LG Developer account ([webostv.developer.lge.com](https://webostv.developer.lge.com/)), enable **Dev Mode Status** (the TV restarts), then reopen it and enable **Key Server**. Note the **IP Address** and **Passphrase**.
+3. On a computer on the same Wi-Fi, install [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases), click **Add Device** (`Developer Mode`), connect with the TV's IP and Passphrase, then **Install** `Popcorn-webOS.ipk`.
+
+Open **Popcorn** from the LG launcher and scan the QR code with your phone to sign in. Before LG's Developer Mode timer reaches zero, press **Extend** (or enable **Auto Renew** in webOS Dev Manager).
 
 ## Using the remote
 
 | Key | What it does |
 | --- | --- |
-| **Arrows** | Move around |
+| **Arrows** | Move around (LG Magic Remote pointer is also supported) |
 | **OK** | Select, play or pause |
-| **Back** | Go back one step |
-| **Left / Right** during playback | Seek |
+| **Back** | Go back one step (`10009` Samsung / `461` LG) |
+| **Left / Right** during playback | Seek ±10s |
 | **Up** during playback | Playback controls: audio, subtitles, quality, source |
 
 <details>
@@ -82,15 +178,18 @@ Install the new WGT over the old one with the same certificate. Popcorn keeps th
 
 <div dir="rtl">
 
-**Popcorn** تطبيق لتلفزيونات Samsung تتفرج عليه على الأنمي والأفلام والمسلسلات، ومنهم الأفلام والمسلسلات المصرية بأساميها العربي.
+**Popcorn** تطبيق لتلفزيونات **Samsung Tizen** و**LG webOS** (مثل QNED وOLED وNanoCell) وكمان بيشتغل على الويب والموبايل ([popcorn-tv.app](https://popcorn-tv.app/)). تتفرج عليه على الأنمي والأفلام والمسلسلات والكرتون، ومنهم الأفلام والمسلسلات المصرية بأساميها بالعربي.
 
 **إزاي تبدأ:**
-1. نزّل `Popcorn.wgt` وسطّبه على التلفزيون (الخطوات فوق).
+1. نزّل الحزمة المناسبة لشاشتك من الأعلى:
+   - **Samsung:** `Popcorn.wgt`
+   - **LG webOS:** `Popcorn-webOS.ipk`
+   *(ولو مش عارف تسطّبها، انسخ **برومبت الـ AI** اللي فوق وابعته لأي ذكاء اصطناعي وهيمشي معاك خطوة بخطوة على حسب نوع شاشتك.)*
 2. افتح التطبيق، صوّر الـ QR بالموبايل، واعمل حساب بإيميلك.
 3. ابعت رقم الحساب (9 أرقام) لـ **[@TYTTT على تلجرام](https://t.me/tyttt)**.
 4. أول ما يتوافق عليك، التلفزيون هيفتح لوحده.
 
-التحديثات بتنزل لوحدها، ومش محتاج تسطّب تاني غير في التحديثات الكبيرة.
+التحديثات بتنزل لوحدها في الخلفية (اقفل التطبيق وافتحه مرتين)، ومش محتاج تسطّب تاني غير في التحديثات الكبيرة.
 
 </div>
 
