@@ -90,7 +90,7 @@ Then follow the matching guide:
 2. Only if a full package reinstall is needed:
    - Samsung Tizen: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt and reinstall in place with the same author certificate and App ID `oXabc12345.EnglishAnime`.
    - LG webOS: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk and reinstall in place with Developer Mode active (App ID `app.popcorntv.webos`).
-   - Amazon Fire TV / Android TV: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk and install over the existing app (package `app.popcorntv.tv`).
+   - Amazon Fire TV / Android TV: download https://popcorn-tv.app/apk (mirror: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk) and install over the existing app (package `app.popcorntv.tv`).
 
 ---
 [B] If it is a FIRST-TIME INSTALL on Samsung Smart TV (Tizen):
@@ -125,10 +125,12 @@ Then follow the matching guide:
 
 ---
 [D] If it is Amazon Fire TV Stick / Android TV / Google TV:
-1. Fire TV: `Settings` -> `My Fire TV` -> `About` -> click device name 7 times to unlock `Developer options` -> turn ON `Apps from Unknown Sources` for **Downloader**.
-2. Install **Downloader** by AFTVnews from the Amazon Appstore / Play Store.
-3. Open **Downloader** and type: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk
-4. Click `Install`, open **Popcorn**, and scan the QR code with a phone to sign in (no PC needed).
+1. Install **Downloader** (by AFTVnews — orange icon) from the Amazon Appstore (or Play Store on Android TV / Google TV) first.
+2. Fire TV: `Settings` -> `My Fire TV` (or `Device & Software`) -> `About` -> click your device name **7 times** to unlock `Developer Options` -> Back -> `Developer Options` -> `Install Unknown Apps` (or `Apps from Unknown Sources`) -> turn ON **Downloader**.
+   - Android TV / Google TV: `Settings` -> `Apps` -> `Special app access` -> `Install unknown apps` -> turn ON **Downloader**.
+3. Open **Downloader** -> allow storage/files permission if asked -> type **`popcorn-tv.app/apk`** (lowercase, no `https://` needed; tip: paste via the official **Amazon Fire TV** phone app keyboard) -> click **`Go`**.
+4. It downloads `Popcorn-FireTV.apk` directly and opens the installer -> click **`Install`** -> **`Open`** (optionally **Delete** the APK in Downloader to free space). Alternative with no typing: **Send Files to TV** over Wi-Fi.
+5. Scan the QR code with a phone to sign in (no PC needed).
 
 ---
 [E] If it is Phone / Tablet / Computer (Web or PWA):
@@ -179,11 +181,14 @@ Open **Popcorn** from the LG launcher and scan the QR code with your phone to si
 
 No computer needed!
 
-1. On **Fire TV Stick**: go to **Settings → My Fire TV → About** and click your device name **7 times** to unlock **Developer options**.
-2. Install **Downloader** (by AFTVnews) from the Amazon Appstore (or Play Store on Android TV / Google TV), then allow **Install unknown apps** for Downloader in Developer options.
-3. Open **Downloader** and enter:
-   `https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk`
-4. Tap **Install**, open **Popcorn**, and scan the QR code with your phone to sign in.
+1. Install **Downloader** (by AFTVnews — orange icon) from the Amazon Appstore (or Play Store on Android TV / Google TV) **first**.
+2. On **Fire TV Stick**: go to **Settings → My Fire TV** (*Device & Software*) **→ About** and click your device name **7 times** to unlock **Developer Options**. Go **Back** → **Developer Options → Install Unknown Apps** (*Apps from Unknown Sources*) → turn **ON** for **Downloader**.
+   *(On Android TV / Google TV: **Settings → Apps → Special app access → Install unknown apps** → **Downloader → ON**.)*
+3. Open **Downloader** (allow storage permission if prompted), enter **`popcorn-tv.app/apk`** *(tip: type/paste it with the official **Amazon Fire TV** phone app keyboard)*, and press **`Go`**.
+4. Wait for the direct download — the Android installer opens automatically. Press **`Install`** → **`Open`** (you can press **Delete** in Downloader afterward to free space).
+5. Scan the QR code with your phone to sign in.
+
+*No-typing alternative:* install **Send Files to TV** on both your phone and Fire TV, download [`popcorn-tv.app/apk`](https://popcorn-tv.app/apk) on your phone, send it over Wi-Fi, and open it on the TV to install. (*GitHub Releases mirror:* [`Popcorn-FireTV.apk`](https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk).)
 
 ## Using the remote
 
