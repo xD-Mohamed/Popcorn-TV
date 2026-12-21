@@ -4,12 +4,14 @@
 
 <h3>Anime, movies, series, cartoons and Egyptian favourites on your Smart TV.</h3>
 
-<p>Built for the remote on <b>Samsung Tizen</b> &amp; <b>LG webOS</b>, plus <b>Web &amp; Mobile</b>. Sign in with your phone. Pick up exactly where you left off.</p>
+<p>Built for the remote on <b>Samsung Tizen</b>, <b>LG webOS</b> &amp; <b>Fire TV / Android TV</b>, plus <b>Web &amp; Mobile</b>. Sign in with your phone. Pick up exactly where you left off.</p>
 
 <p>
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt"><img alt="Download Popcorn.wgt (Samsung)" src="https://img.shields.io/badge/Samsung_TV-Popcorn.wgt-FF5A00?style=for-the-badge&logo=samsung&logoColor=white"></a>
   &nbsp;
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk"><img alt="Download Popcorn-webOS.ipk (LG)" src="https://img.shields.io/badge/LG_webOS_TV-Popcorn--webOS.ipk-A50034?style=for-the-badge&logo=lg&logoColor=white"></a>
+  &nbsp;
+  <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk"><img alt="Download Popcorn-FireTV.apk (Fire TV)" src="https://img.shields.io/badge/Fire_TV_%2F_Android_TV-Popcorn--FireTV.apk-FF9900?style=for-the-badge&logo=amazon&logoColor=white"></a>
   &nbsp;
   <a href="https://popcorn-tv.app/"><img alt="Open Web App" src="https://img.shields.io/badge/Web_%26_Mobile-popcorn--tv.app-202126?style=for-the-badge"></a>
   &nbsp;
@@ -20,6 +22,7 @@
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xD-Mohamed/Popcorn-TV?style=flat-square&label=latest&color=FF5A00"></a>
   <img alt="Samsung Tizen TV" src="https://img.shields.io/badge/Samsung-Tizen_TV-1428A0?style=flat-square&logo=samsung&logoColor=white">
   <img alt="LG webOS TV" src="https://img.shields.io/badge/LG-webOS_TV-A50034?style=flat-square&logo=lg&logoColor=white">
+  <img alt="Fire TV / Android TV" src="https://img.shields.io/badge/Fire_TV-Android_TV-FF9900?style=flat-square&logo=amazon&logoColor=white">
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/xD-Mohamed/Popcorn-TV/total?style=flat-square&color=2b2b2b"></a>
 </p>
 
@@ -74,6 +77,7 @@ First, ask me two short questions:
 1. What TV or device do you have?
    - Samsung Smart TV (Tizen)
    - LG Smart TV (webOS — e.g. QNED, OLED, NanoCell, UHD)
+   - Amazon Fire TV Stick / Android TV / Google TV
    - Phone / Tablet / Computer (Web or PWA)
 2. Is this a first-time install or an update?
 
@@ -86,6 +90,7 @@ Then follow the matching guide:
 2. Only if a full package reinstall is needed:
    - Samsung Tizen: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt and reinstall in place with the same author certificate and App ID `oXabc12345.EnglishAnime`.
    - LG webOS: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk and reinstall in place with Developer Mode active (App ID `app.popcorntv.webos`).
+   - Amazon Fire TV / Android TV: download https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk and install over the existing app (package `app.popcorntv.tv`).
 
 ---
 [B] If it is a FIRST-TIME INSTALL on Samsung Smart TV (Tizen):
@@ -119,7 +124,14 @@ Then follow the matching guide:
 8. Remind me about LG Developer Mode session expiry: open `Developer Mode` on the TV before the timer hits zero and click `Extend` (or enable Auto Renew in webOS Dev Manager) so LG doesn't remove sideloaded apps.
 
 ---
-[D] If it is Phone / Tablet / Computer (Web or PWA):
+[D] If it is Amazon Fire TV Stick / Android TV / Google TV:
+1. Fire TV: `Settings` -> `My Fire TV` -> `About` -> click device name 7 times to unlock `Developer options` -> turn ON `Apps from Unknown Sources` for **Downloader**.
+2. Install **Downloader** by AFTVnews from the Amazon Appstore / Play Store.
+3. Open **Downloader** and type: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk
+4. Click `Install`, open **Popcorn**, and scan the QR code with a phone to sign in (no PC needed).
+
+---
+[E] If it is Phone / Tablet / Computer (Web or PWA):
 1. Open https://popcorn-tv.app/ in the browser and sign in.
 2. To install as an app:
    - Chrome / Edge / Android: tap `Install app` when prompted (or browser menu -> Install app / Add to Home screen).
@@ -163,6 +175,16 @@ Most updates arrive automatically (close Popcorn completely and reopen it twice)
 
 Open **Popcorn** from the LG launcher and scan the QR code with your phone to sign in. Before LG's Developer Mode timer reaches zero, press **Extend** (or enable **Auto Renew** in webOS Dev Manager).
 
+## Install on Amazon Fire TV Stick / Android TV / Google TV
+
+No computer needed!
+
+1. On **Fire TV Stick**: go to **Settings → My Fire TV → About** and click your device name **7 times** to unlock **Developer options**.
+2. Install **Downloader** (by AFTVnews) from the Amazon Appstore (or Play Store on Android TV / Google TV), then allow **Install unknown apps** for Downloader in Developer options.
+3. Open **Downloader** and enter:
+   `https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk`
+4. Tap **Install**, open **Popcorn**, and scan the QR code with your phone to sign in.
+
 ## Using the remote
 
 | Key | What it does |
@@ -178,12 +200,13 @@ Open **Popcorn** from the LG launcher and scan the QR code with your phone to si
 
 <div dir="rtl">
 
-**Popcorn** تطبيق لتلفزيونات **Samsung Tizen** و**LG webOS** (مثل QNED وOLED وNanoCell) وكمان بيشتغل على الويب والموبايل ([popcorn-tv.app](https://popcorn-tv.app/)). تتفرج عليه على الأنمي والأفلام والمسلسلات والكرتون، ومنهم الأفلام والمسلسلات المصرية بأساميها بالعربي.
+**Popcorn** تطبيق لتلفزيونات **Samsung Tizen** و**LG webOS** (مثل QNED وOLED وNanoCell) و**Amazon Fire TV Stick / Android TV** وكمان الويب والموبايل ([popcorn-tv.app](https://popcorn-tv.app/)). تتفرج عليه على الأنمي والأفلام والمسلسلات والكرتون، ومنهم الأفلام والمسلسلات المصرية بأساميها بالعربي.
 
 **إزاي تبدأ:**
-1. نزّل الحزمة المناسبة لشاشتك من الأعلى:
+1. نزّل الحزمة المناسبة لجهازك من الأعلى:
    - **Samsung:** `Popcorn.wgt`
    - **LG webOS:** `Popcorn-webOS.ipk`
+   - **Fire TV Stick / Android TV:** `Popcorn-FireTV.apk` (من غير كمبيوتر عبر تطبيق **Downloader**)
    *(ولو مش عارف تسطّبها، انسخ **برومبت الـ AI** اللي فوق وابعته لأي ذكاء اصطناعي وهيمشي معاك خطوة بخطوة على حسب نوع شاشتك.)*
 2. افتح التطبيق، صوّر الـ QR بالموبايل، واعمل حساب بإيميلك.
 3. ابعت رقم الحساب (9 أرقام) لـ **[@TYTTT على تلجرام](https://t.me/tyttt)**.
