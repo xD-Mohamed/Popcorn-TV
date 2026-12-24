@@ -4,7 +4,7 @@
 
 <h3>Anime, movies, series, cartoons and Egyptian favourites on your Smart TV.</h3>
 
-<p>Built for the remote on <b>Samsung Tizen</b>, <b>LG webOS</b> &amp; <b>Fire TV / Android TV</b>, plus <b>Web &amp; Mobile</b>. Sign in with your phone. Pick up exactly where you left off.</p>
+<p>Built for the remote on <b>Samsung Tizen</b>, <b>LG webOS</b>, <b>Fire TV / Android TV</b> &amp; <b>Roku Ultra / Roku OS</b>, plus <b>Web &amp; Mobile</b>. Sign in with your phone. Pick up exactly where you left off.</p>
 
 <p>
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn.wgt"><img alt="Download Popcorn.wgt (Samsung)" src="https://img.shields.io/badge/Samsung_TV-Popcorn.wgt-FF5A00?style=for-the-badge&logo=samsung&logoColor=white"></a>
@@ -12,6 +12,8 @@
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-webOS.ipk"><img alt="Download Popcorn-webOS.ipk (LG)" src="https://img.shields.io/badge/LG_webOS_TV-Popcorn--webOS.ipk-A50034?style=for-the-badge&logo=lg&logoColor=white"></a>
   &nbsp;
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk"><img alt="Download Popcorn-FireTV.apk (Fire TV)" src="https://img.shields.io/badge/Fire_TV_%2F_Android_TV-Popcorn--FireTV.apk-FF9900?style=for-the-badge&logo=amazon&logoColor=white"></a>
+  &nbsp;
+  <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-Roku.zip"><img alt="Download Popcorn-Roku.zip (Roku)" src="https://img.shields.io/badge/Roku_Ultra_%2F_Roku_TV-Popcorn--Roku.zip-662D91?style=for-the-badge&logo=roku&logoColor=white"></a>
   &nbsp;
   <a href="https://popcorn-tv.app/"><img alt="Open Web App" src="https://img.shields.io/badge/Web_%26_Mobile-popcorn--tv.app-202126?style=for-the-badge"></a>
   &nbsp;
@@ -23,6 +25,7 @@
   <img alt="Samsung Tizen TV" src="https://img.shields.io/badge/Samsung-Tizen_TV-1428A0?style=flat-square&logo=samsung&logoColor=white">
   <img alt="LG webOS TV" src="https://img.shields.io/badge/LG-webOS_TV-A50034?style=flat-square&logo=lg&logoColor=white">
   <img alt="Fire TV / Android TV" src="https://img.shields.io/badge/Fire_TV-Android_TV-FF9900?style=flat-square&logo=amazon&logoColor=white">
+  <img alt="Roku OS" src="https://img.shields.io/badge/Roku-Roku_OS_4K-662D91?style=flat-square&logo=roku&logoColor=white">
   <a href="https://github.com/xD-Mohamed/Popcorn-TV/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/xD-Mohamed/Popcorn-TV/total?style=flat-square&color=2b2b2b"></a>
 </p>
 
@@ -78,6 +81,7 @@ First, ask me two short questions:
    - Samsung Smart TV (Tizen)
    - LG Smart TV (webOS — e.g. QNED, OLED, NanoCell, UHD)
    - Amazon Fire TV Stick / Android TV / Google TV
+   - Roku (Roku Ultra / Roku Streaming Stick / Roku TV)
    - Phone / Tablet / Computer (Web or PWA)
 2. Is this a first-time install or an update?
 
@@ -133,7 +137,18 @@ Then follow the matching guide:
 5. Scan the QR code with a phone to sign in (no PC needed).
 
 ---
-[E] If it is Phone / Tablet / Computer (Web or PWA):
+[E] If it is Roku (Roku Ultra / Roku Streaming Stick / Roku TV — first-time install or update):
+1. Make sure the Roku and your phone (or computer) are on the same Wi-Fi network.
+2. On the Roku remote, press: `Home` ×3, `Up` ×2, `Right`, `Left`, `Right`, `Left`, `Right` to open Developer Settings.
+3. Note the IP URL shown on screen (e.g. `http://192.168.1.25`), choose `Enable installer and restart`, accept the agreement, and set a short developer password. The Roku will reboot.
+4. Download `Popcorn-Roku.zip` to your phone or computer: https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-Roku.zip
+5. Open `http://<ROKU_IP>` (use `http://`, not `https://`) in Safari or Chrome on your phone or computer:
+   - Username: `rokudev`, Password: the password you set on the Roku.
+   - Click `Upload` -> pick `Popcorn-Roku.zip` -> click `Install` (or `Replace` when updating).
+6. Popcorn opens automatically on the Roku — scan the QR code with your phone (or open `popcorn-tv.app/tv` and enter the 6-character code) to sign in. Note: Roku Developer Mode keeps 1 sideloaded app at a time (Roku Store apps are untouched).
+
+---
+[F] If it is Phone / Tablet / Computer (Web or PWA):
 1. Open https://popcorn-tv.app/ in the browser and sign in.
 2. To install as an app:
    - Chrome / Edge / Android: tap `Install app` when prompted (or browser menu -> Install app / Add to Home screen).
@@ -146,6 +161,7 @@ Troubleshooting (use only if a step fails):
 - Samsung certificate/ID error on update: use the same author certificate and App ID `oXabc12345.EnglishAnime` to keep saved data.
 - LG TV connection refused: verify `Key Server` is ON inside Developer Mode, re-check IP + Passphrase, and check firewall allows port `9922`.
 - LG app disappeared: Developer Mode timer expired; re-enable Developer Mode, reinstall `Popcorn-webOS.ipk`, and click `Extend` / enable Auto Renew.
+- Roku `http://<ROKU_IP>` won't open: confirm Developer Mode is enabled, use `http://` (not `https://`), verify the IP in Roku `Settings -> Network -> About`, and ensure both devices are on the same Wi-Fi without guest isolation.
 
 Start now by asking me the two questions.
 ```
@@ -190,28 +206,41 @@ No computer needed!
 
 *No-typing alternative:* install **Send Files to TV** on both your phone and Fire TV, download [`popcorn-tv.app/apk`](https://popcorn-tv.app/apk) on your phone, send it over Wi-Fi, and open it on the TV to install. (*GitHub Releases mirror:* [`Popcorn-FireTV.apk`](https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-FireTV.apk).)
 
+## Install on Roku Ultra / Roku TV (Roku OS)
+
+No computer needed — works straight from your phone browser!
+
+1. **[Download Popcorn-Roku.zip](https://github.com/xD-Mohamed/Popcorn-TV/releases/latest/download/Popcorn-Roku.zip)** onto your phone (or computer) on the same Wi-Fi as the Roku.
+2. On the Roku remote (from Home), press: **`Home` ×3, `Up` ×2, `Right`, `Left`, `Right`, `Left`, `Right`** to open **Developer Settings**.
+3. Note the **`http://<ROKU_IP>`** address on screen, select **Enable installer and restart**, accept the agreement, and set a short password.
+4. Open `http://<ROKU_IP>` in Safari or Chrome on your phone (username: **`rokudev`**, password: what you set) → **Upload** `Popcorn-Roku.zip` → click **Install** (or **Replace** when updating).
+5. **Popcorn** opens automatically — scan the on-screen QR code with your phone to sign in!
+
+*Notes:* Built natively in BrightScript + SceneGraph for 4K HDR direct HLS/MP4 playback with crisp Arabic & English subtitles. Roku Developer Mode holds 1 sideloaded app at a time (normal Roku Store apps are unaffected).
+
 ## Using the remote
 
 | Key | What it does |
 | --- | --- |
 | **Arrows** | Move around (LG Magic Remote pointer is also supported) |
 | **OK** | Select, play or pause |
-| **Back** | Go back one step (`10009` Samsung / `461` LG) |
+| **Back** | Go back one step (`10009` Samsung / `461` LG / `Back` Roku) |
 | **Left / Right** during playback | Seek ±10s |
-| **Up** during playback | Playback controls: audio, subtitles, quality, source |
+| **Up** (or **`*`** on Roku) during playback | Playback controls: audio, subtitles, quality, source |
 
 <details>
 <summary><b>بالعربي</b></summary>
 
 <div dir="rtl">
 
-**Popcorn** تطبيق لتلفزيونات **Samsung Tizen** و**LG webOS** (مثل QNED وOLED وNanoCell) و**Amazon Fire TV Stick / Android TV** وكمان الويب والموبايل ([popcorn-tv.app](https://popcorn-tv.app/)). تتفرج عليه على الأنمي والأفلام والمسلسلات والكرتون، ومنهم الأفلام والمسلسلات المصرية بأساميها بالعربي.
+**Popcorn** تطبيق لتلفزيونات **Samsung Tizen** و**LG webOS** (مثل QNED وOLED وNanoCell) و**Amazon Fire TV Stick / Android TV** و**Roku Ultra / Roku TV** وكمان الويب والموبايل ([popcorn-tv.app](https://popcorn-tv.app/)). تتفرج عليه على الأنمي والأفلام والمسلسلات والكرتون، ومنهم الأفلام والمسلسلات المصرية بأساميها بالعربي.
 
 **إزاي تبدأ:**
 1. نزّل الحزمة المناسبة لجهازك من الأعلى:
    - **Samsung:** `Popcorn.wgt`
    - **LG webOS:** `Popcorn-webOS.ipk`
    - **Fire TV Stick / Android TV:** `Popcorn-FireTV.apk` (من غير كمبيوتر عبر تطبيق **Downloader**)
+   - **Roku Ultra / Roku TV:** `Popcorn-Roku.zip` (من غير كمبيوتر — من متصفح الموبايل على `http://<ROKU_IP>`)
    *(ولو مش عارف تسطّبها، انسخ **برومبت الـ AI** اللي فوق وابعته لأي ذكاء اصطناعي وهيمشي معاك خطوة بخطوة على حسب نوع شاشتك.)*
 2. افتح التطبيق، صوّر الـ QR بالموبايل، واعمل حساب بإيميلك.
 3. ابعت رقم الحساب (9 أرقام) لـ **[@TYTTT على تلجرام](https://t.me/tyttt)**.

@@ -19,3 +19,5 @@ Intro, recap and credits times for series that are not anime: contains informati
 The names and artwork of third-party streaming services, anime and films shown inside the app belong to their owners. Popcorn TV hosts no media and is not affiliated with any of them.
 
 The Samsung TV interface bundles Geist from Vercel, under the SIL Open Font License 1.1. The licence is included at `public/fonts/OFL.txt`.
+
+The Roku channel bundles IBM Plex Sans Arabic from IBM, under the SIL Open Font License 1.1. The licence is included at `public/fonts/OFL-IBMPlexSansArabic.txt`.
